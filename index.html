@@ -188,7 +188,7 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 @media print{.pr-pay .r{text-align:right;white-space:nowrap}.pr-pay th{white-space:nowrap}.pr-pay th,.pr-pay td{font-size:9px}}
 @media(max-width:640px){table.pay td{white-space:nowrap}table.pay td[data-l]::before{flex-basis:52px}table.pay td{flex-wrap:wrap;column-gap:4px}table.pay .subl{flex-basis:100%;padding-left:56px}.pay-sum{display:grid;grid-template-columns:1fr 1fr}.pay-sum>div:nth-child(odd){border-left:0}.pay-sum>div:nth-child(n+3){border-top:1px solid var(--line)}}
 @media(max-width:960px){#bottom-nav button{position:relative;white-space:nowrap;min-width:0}#bottom-nav .todo::after{content:'';position:absolute;top:6px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:var(--bad)}}
-.calls{vertical-align:middle}.calls a.btn{color:var(--blue)}#people-table .calls{gap:4px}#sms pre{font-family:inherit}
+.calls{vertical-align:middle}.calls a.btn,.calls [data-act=sms-pick]{color:var(--blue)}#people-table .calls{gap:4px}#sms pre{font-family:inherit}
 @media(max-width:640px){#people-table td[data-l="전화"]{white-space:nowrap;letter-spacing:-.02em}#people-table td[data-l="전화"]::before{flex-basis:44px}}
 .plan{color:var(--ink3);font-size:12px;white-space:nowrap}.date-btn.next{border-style:dashed;color:var(--ink3)}
 .pay-types{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.pt-row{display:grid;grid-template-columns:64px minmax(0,170px) minmax(0,170px) minmax(0,1fr);gap:4px 12px;align-items:end;padding:8px 0}.pt-row>.type{align-self:center;padding-top:20px}.pt-row label{font-size:13px;color:var(--ink2)}.pt-row p{margin:0 0 8px;font-size:12.5px}.pt-row+.pt-row{border-top:1px solid var(--line)}
@@ -196,6 +196,9 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 .unit{min-width:0}.unit input{width:100%}
 table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats [data-l="잔업"]{white-space:nowrap}table.stats .work .meter{width:64px}table.stats .work b{margin-right:4px}table.stats .work .tag{margin-left:4px}
 @media(max-width:640px){table.stats .work,table.stats .nw{grid-column:1/-1}table.stats .work .meter{flex:1;width:auto;max-width:120px}}
+.sms-tabs{margin-bottom:12px}.sms-tabs .add{display:inline-flex;align-items:center;gap:4px;border-style:dashed;color:var(--blue)}.sms-tabs .add svg{width:14px;height:14px}.sms-name{display:grid;gap:4px;margin-bottom:10px;max-width:360px}.sms-name input{width:100%;min-width:0}.sms-tabs .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.sms-pick{display:grid;gap:8px;margin-top:10px}.sms-pick a{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);color:var(--ink);text-decoration:none}.sms-pick a:hover,.sms-pick a:focus-visible{border-color:var(--blue);background:var(--blue-s)}.sms-pick b{color:var(--blue)}.sms-pick span{color:var(--ink2);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:360px){#sms-foot,#smspick-foot{flex-wrap:wrap}#sms-foot .btn.primary{flex:1 1 100%}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -212,7 +215,7 @@ const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 16;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 17;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -234,8 +237,9 @@ const NOTICE_VARS = ['날짜', '요일', '구분', '인원', '명단', '총물�
 const PERSONAL_TEMPLATE = '{이름}님, {월} 근무 안내드립니다.\n\n근무일 {근무일수}일\n{근무일}\n\n변경이 필요하면 미리 알려주세요.';
 const PERSONAL_VARS = ['이름', '@이름', '월', '근무일수', '근무일'];
 const SMS_DEFAULT = { person: '{이름}님, 안녕하세요. {센터이름}입니다.', swap: '{이름}님, 안녕하세요. {센터이름}입니다. {날짜} 근무 가능하실까요?' };
-const SMS_VARS = { person: ['이름', '센터이름', '오늘', '다음근무'], swap: ['이름', '센터이름', '날짜'] };
-const buildSms = (body, v) => body.replace(/\{(이름|센터이름|날짜|오늘|다음근무)\}/g, (_, k) => v[k]).trim();
+const SMS_MAX = 20;
+const SMS_VARS = { person: ['이름', '센터이름', '오늘', '다음근무', '남은근무일'], swap: ['이름', '센터이름', '날짜'] };
+const buildSms = (body, v) => body.replace(/\{(이름|센터이름|날짜|오늘|다음근무|남은근무일)\}/g, (_, k) => v[k]).trim();
 const NAME_MODES = ['@이름', '이름', '본문만 표시'];
 
 /* ---------- 날짜: 모두 'YYYY-MM-DD' 문자열, 계산은 UTC 정오 없이 UTC 자정 기준 ---------- */
@@ -280,7 +284,7 @@ const uniq = (a) => [...new Set(a)];
 const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
-  notice: { body: DEFAULT_TEMPLATE, style: 0, personal: PERSONAL_TEMPLATE, smsPerson: SMS_DEFAULT.person, smsSwap: SMS_DEFAULT.swap },
+  notice: { body: DEFAULT_TEMPLATE, style: 0, personal: PERSONAL_TEMPLATE, smsPerson: SMS_DEFAULT.person, smsSwap: SMS_DEFAULT.swap, smsMore: [] },
   settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, pay: blankPay(), syncPersonal: false },
   payroll: {},
 });
@@ -816,7 +820,7 @@ function sanitizeState(src) {
     st.warnings.push({ id: okId(w.id) ? w.id : newId('w'), personId: w.personId, date: isDate(w.date) ? w.date : '', reason: REASONS.includes(w.reason) ? w.reason : '기타', memo: str(w.memo, LIMITS.memo), createdAt: stamp(w.createdAt), canceledAt: stamp(w.canceledAt) });
   }
   for (const t of Array.isArray(src.trash) ? src.trash : []) if (isObj(t) && isDate(t.date)) { try { st.trash.push({ id: okId(t.id) ? t.id : newId('t'), date: t.date, at: stamp(t.at), day: cleanDay(t.date, t.day) }); } catch { /* 손상된 보관 항목은 버림 */ } }
-  if (isObj(src.notice)) { if (typeof src.notice.body === 'string' && src.notice.body.trim()) st.notice.body = src.notice.body.slice(0, 5000); if ([0, 1, 2].includes(src.notice.style)) st.notice.style = src.notice.style; if (typeof src.notice.personal === 'string' && src.notice.personal.trim()) st.notice.personal = src.notice.personal.slice(0, 5000); for (const k of ['smsPerson', 'smsSwap']) if (typeof src.notice[k] === 'string' && src.notice[k].trim()) st.notice[k] = src.notice[k].slice(0, 1000); }
+  if (isObj(src.notice)) { if (typeof src.notice.body === 'string' && src.notice.body.trim()) st.notice.body = src.notice.body.slice(0, 5000); if ([0, 1, 2].includes(src.notice.style)) st.notice.style = src.notice.style; if (typeof src.notice.personal === 'string' && src.notice.personal.trim()) st.notice.personal = src.notice.personal.slice(0, 5000); for (const k of ['smsPerson', 'smsSwap']) if (typeof src.notice[k] === 'string' && src.notice[k].trim()) st.notice[k] = src.notice[k].slice(0, 1000); if (Array.isArray(src.notice.smsMore)) { const ids = new Set(); st.notice.smsMore = src.notice.smsMore.filter((x) => isObj(x) && /^[\w-]{1,40}$/.test(x.id) && !['person', 'swap'].includes(x.id) && !ids.has(x.id) && ids.add(x.id) && cleanText(x.name, 20) && cleanText(x.body, 1000)).slice(0, SMS_MAX).map((x) => ({ id: x.id, name: cleanText(x.name, 20), body: cleanText(x.body, 1000) })); } }
   if (isObj(src.settings)) st.settings.syncPersonal = src.settings.syncPersonal === true;
   st.payroll = cleanPayroll(src.payroll); if (isObj(src.settings)) st.settings.pay = cleanPaySettings(src.settings.pay);
   if (isObj(src.settings)) st.settings.work = cleanShift(src.settings.work) || st.settings.work;
@@ -2208,37 +2212,68 @@ function offByMonth() {
 }
 
 /* ============================================================
- * 문자 기본 문구: 대타 문자(swap)와 직원 문자(person)를 따로 저장한다. 문자 버튼은 문자 앱에 글을 채워 주기만 한다.
+ * 문자 기본 문구: 직원 문자(person)·대타 문자(swap)는 늘 있고, 그 밖의 종류는 이름을 붙여 추가한다(notice.smsMore).
+ * 문자 버튼은 문자 앱에 글을 채워 주기만 한다. 추가한 종류가 있으면 먼저 어떤 문자를 보낼지 고른다.
  * ============================================================ */
-let smsUi = null;
-const SMS_TABS = [['person', '직원 문자'], ['swap', '대타 문자']];
-const SMS_KEY = { person: 'smsPerson', swap: 'smsSwap' };
+let smsUi = null, pickUi = null;
+const SMS_FIXED = [['person', '직원 문자', 'smsPerson'], ['swap', '대타 문자', 'smsSwap']];
 function nextWork(id) { const k = Object.keys(state.days).filter((d) => d >= today && state.days[d].roster.some((e) => e.id === id && e.att !== 'absent')).sort()[0]; return k ? dayLabel(k) : '예정 없음'; }
-const smsText = (p, date, body) => buildSms(body || (date ? state.notice.smsSwap : state.notice.smsPerson), { 이름: p.name, 센터이름: state.settings.centerName, 날짜: date ? dayLabel(date) : '', 오늘: dayLabel(today), 다음근무: nextWork(p.id) });
-const smsDirty = () => SMS_TABS.some(([k]) => smsUi.text[k] !== state.notice[SMS_KEY[k]]);
+/** 이 달에 남은 근무일 */
+function leftDays(id) { const l = Object.keys(state.days).filter((d) => d >= today && d.startsWith(today.slice(0, 7)) && state.days[d].roster.some((e) => e.id === id && e.att !== 'absent')).sort(); return l.length ? `${+today.slice(5, 7)}월 ` + l.map((d) => `${+d.slice(8)}일(${WEEK[dow(d)]})`).join(', ') : '예정 없음'; }
+const smsText = (p, date, body) => buildSms(body || (date ? state.notice.smsSwap : state.notice.smsPerson), { 이름: p.name, 센터이름: state.settings.centerName, 날짜: date ? dayLabel(date) : nextWork(p.id), 오늘: dayLabel(today), 다음근무: nextWork(p.id), 남은근무일: leftDays(p.id) });
+const smsHref = (p, text) => `sms:${telOf(p)}?&body=${encodeURIComponent(text)}`;
+const smsList = () => [...SMS_FIXED.map(([id, name, key]) => ({ id, name, body: state.notice[key] })), ...state.notice.smsMore];
+const smsSame = (a) => JSON.stringify(a.map((x) => [x.id, x.name, x.body])), smsDirty = () => smsSame(smsUi.list) !== smsSame(smsList());
+const smsCur = () => smsUi.list.find((x) => x.id === smsUi.tab) || smsUi.list[0];
+const smsFixed = (id) => SMS_FIXED.some(([k]) => k === id);
 on('sms-open', (el) => {
-  smsUi = { tab: el.dataset.v || 'person', text: { person: state.notice.smsPerson, swap: state.notice.smsSwap } };
-  openModal({ id: 'sms', title: '문자 기본 문구', body: '', foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn" data-act="sms-reset" data-key="sms-reset">처음 문구로</button><span class="grow"></span><button type="button" class="btn primary" data-act="sms-save" data-key="sms-save">문구 저장</button>`, onClose: () => { smsUi = null; },
+  smsUi = { tab: el.dataset.v || 'person', list: smsList().map((x) => ({ ...x })) };
+  openModal({ id: 'sms', title: '문자 기본 문구', body: '', foot: '', onClose: () => { smsUi = null; },
     beforeClose: async () => !smsDirty() || Boolean(await ask('저장하지 않은 문구가 있어요', '바꾼 문구를 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])) });
   drawSms();
 });
 function drawSms() {
-  const k = smsUi.tab;
-  fill('sms-body', html`${seg('sms-tab', SMS_TABS, k, '문자 종류')}<p class="help">${k === 'swap' ? '대타를 찾을 때 ‘문자’를 누르면 이 글이 채워집니다.' : '인원 관리에서 ‘문자’를 누르면 이 글이 채워집니다.'} 아래 버튼을 누르면 자동으로 바뀌는 글자가 들어갑니다.</p>
-<div class="chips vars">${SMS_VARS[k].map((v) => html`<button type="button" class="chip" data-act="sms-var" data-v="{${v}}">{${v}}</button>`)}</div><label class="sr" for="sms-in">문자 문구</label><textarea id="sms-in" data-in="sms-in" rows="6" maxlength="1000">${smsUi.text[k]}</textarea><p class="field-msg" id="sms-msg" role="alert"></p><span class="lbl">미리보기</span><pre id="sms-preview" tabindex="0" aria-label="문자 미리보기"></pre>`);
+  const c = smsCur(), fixed = smsFixed(c.id); smsUi.tab = c.id;
+  fill('sms-body', html`<div class="chips sms-tabs" role="group" aria-label="문자 종류">${smsUi.list.map((x) => html`<button type="button" class="chip ${x.id === c.id ? 'on' : ''}" data-act="sms-tab" data-v="${x.id}" data-key="st-${x.id}" aria-pressed="${String(x.id === c.id)}">${x.name.trim() || '이름 없음'}</button>`)}${smsUi.list.length < SMS_MAX + 2 && html`<button type="button" class="chip add" data-act="sms-add" data-key="sms-add">${icon('plus')}새 문자 추가</button>`}</div>
+${!fixed && html`<label class="sms-name">문자 이름<input id="sms-name" data-in="sms-name" maxlength="20" placeholder="예: 안내 문자" autocomplete="off" value="${c.name}"></label>`}
+<p class="help">${c.id === 'swap' ? '대타를 찾을 때 채워지는 글입니다.' : c.id === 'person' ? '인원 관리에서 문자를 보낼 때 채워지는 글입니다.' : '직원의 문자 버튼을 누르면 고를 수 있습니다.'} 아래 버튼을 누르면 사람마다 자동으로 바뀌는 글자가 들어갑니다.</p>
+<div class="chips vars">${(SMS_VARS[c.id] || SMS_VARS.person).map((v) => html`<button type="button" class="chip" data-act="sms-var" data-v="{${v}}">{${v}}</button>`)}</div><label class="sr" for="sms-in">문자 문구</label><textarea id="sms-in" data-in="sms-in" rows="6" maxlength="1000" placeholder="보낼 문구를 적으세요">${c.body}</textarea><p class="field-msg" id="sms-msg" role="alert"></p><span class="lbl">미리보기</span><pre id="sms-preview" tabindex="0" aria-label="문자 미리보기"></pre>`);
+  fill('sms-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button>${fixed ? html`<button type="button" class="btn" data-act="sms-reset" data-key="sms-reset">처음 문구로</button>` : html`<button type="button" class="btn danger-text" data-act="sms-del" data-key="sms-del">이 문자 삭제</button>`}<span class="grow"></span><button type="button" class="btn primary" data-act="sms-save" data-key="sms-save">문구 저장</button>`);
   drawSmsPreview();
 }
-function drawSmsPreview() { const p = activePeople(state)[0] || { id: '', name: '홍길동' }, k = smsUi.tab; $('sms-preview').textContent = smsUi.text[k].trim() ? smsText(p, k === 'swap' ? addDays(today, 1) : null, smsUi.text[k]) : ''; }
+function drawSmsPreview() { const p = activePeople(state)[0] || { id: '', name: '홍길동' }, c = smsCur(); $('sms-preview').textContent = c.body.trim() ? smsText(p, c.id === 'swap' ? addDays(today, 1) : null, c.body) : ''; }
 on('sms-tab', (el) => { smsUi.tab = el.dataset.v; drawSms(); });
-onInput('sms-in', (el) => { smsUi.text[smsUi.tab] = el.value; $('sms-msg').textContent = ''; drawSmsPreview(); });
-on('sms-var', (el) => { const t = $('sms-in'); t.setRangeText(el.dataset.v, t.selectionStart, t.selectionEnd, 'end'); t.focus(); smsUi.text[smsUi.tab] = t.value; drawSmsPreview(); });
-on('sms-reset', () => { smsUi.text[smsUi.tab] = SMS_DEFAULT[smsUi.tab]; drawSms(); });
-on('sms-save', async () => {
-  const bad = SMS_TABS.find(([k]) => !smsUi.text[k].trim()); if (bad) { smsUi.tab = bad[0]; drawSms(); $('sms-msg').textContent = '문구를 입력하세요.'; $('sms-in').focus(); return; }
-  const t = smsUi.text; for (const [k] of SMS_TABS) t[k] = t[k].trim();
-  if (!commit('문자 기본 문구 저장', (st) => { for (const [k] of SMS_TABS) st.notice[SMS_KEY[k]] = t[k]; })) return;
-  await closeModal('sms', true); if (swap) drawSwap(); if (dayDraft) drawCands(); toast('문자 문구를 저장했습니다', 'ok');
+on('sms-add', () => { const x = { id: newId('m'), name: '', body: '{이름}님, 안녕하세요. {센터이름}입니다.\n' }; smsUi.list.push(x); smsUi.tab = x.id; drawSms(); $('sms-name').focus(); });
+on('sms-del', async () => {
+  const c = smsCur(); if ((c.name.trim() || state.notice.smsMore.some((x) => x.id === c.id)) && !(await ask('문자 삭제', `'${c.name.trim() || '이름 없음'}' 문자를 목록에서 뺄까요? 문구 저장을 눌러야 완전히 삭제됩니다.`, [{ label: '삭제', value: true, kind: 'danger' }]))) return;
+  smsUi.list = smsUi.list.filter((x) => x.id !== c.id); smsUi.tab = 'person'; drawSms();
 });
+onInput('sms-name', (el) => { const c = smsCur(); c.name = el.value; $('sms-msg').textContent = ''; document.querySelector('.sms-tabs .chip.on').textContent = c.name.trim() || '이름 없음'; });
+onInput('sms-in', (el) => { smsCur().body = el.value; $('sms-msg').textContent = ''; drawSmsPreview(); });
+on('sms-var', (el) => { const t = $('sms-in'); t.setRangeText(el.dataset.v, t.selectionStart, t.selectionEnd, 'end'); t.focus(); smsCur().body = t.value; drawSmsPreview(); });
+on('sms-reset', () => { const c = smsCur(); c.body = SMS_DEFAULT[c.id]; drawSms(); });
+on('sms-save', async () => {
+  const list = smsUi.list.map((x) => ({ id: x.id, name: cleanText(x.name, 20), body: cleanText(x.body, 1000) }));
+  const fail = (x, msg, f) => { smsUi.tab = x.id; drawSms(); $('sms-msg').textContent = msg; $(f).focus(); };
+  for (const x of list) {
+    if (!x.name) return fail(x, '문자 이름을 입력하세요.', 'sms-name');
+    if (list.some((y) => y.id !== x.id && y.name === x.name) && !smsFixed(x.id)) return fail(x, '같은 이름의 문자가 이미 있습니다.', 'sms-name');
+    if (!x.body) return fail(x, '문구를 입력하세요.', 'sms-in');
+  }
+  if (!commit('문자 기본 문구 저장', (st) => { for (const [id, , key] of SMS_FIXED) st.notice[key] = list.find((x) => x.id === id).body; st.notice.smsMore = list.filter((x) => !smsFixed(x.id)); })) return;
+  await closeModal('sms', true); if (swap) drawSwap(); if (dayDraft) drawCands(); if (pickUi) drawPick(); toast('문자 문구를 저장했습니다', 'ok');
+});
+
+/* ---------- 어떤 문자를 보낼지 고르기 ---------- */
+on('sms-pick', (el) => {
+  const p = personOf(state, el.dataset.id); if (!p || !telOf(p)) return;
+  pickUi = { id: p.id, date: el.dataset.date || null }; openModal({ id: 'smspick', title: `${p.name} 님에게 보낼 문자`, body: '', foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span><button type="button" class="btn" data-act="sms-open" data-v="${pickUi.date ? 'swap' : 'person'}" data-key="pick-edit">문자 문구 바꾸기</button>`, onClose: () => { pickUi = null; } }); drawPick();
+});
+function drawPick() {
+  const p = personOf(state, pickUi.id), list = smsList().filter((x) => pickUi.date || x.id !== 'swap').sort((a, b) => (b.id === 'swap') - (a.id === 'swap'));
+  fill('smspick-body', html`<p class="help">고르면 문자 앱에 글이 채워집니다. 보내기는 문자 앱에서 직접 누르세요.</p><div class="sms-pick">${list.map((x) => { const t = smsText(p, pickUi.date, x.body); return html`<a href="${smsHref(p, t)}" data-act="sms-go" data-key="go-${x.id}"><b>${x.name}</b><span>${t}</span></a>`; })}</div>`);
+}
+on('sms-go', () => { setTimeout(() => closeModal('smspick', true), 300); });        // 문자 앱으로 넘어간 뒤 창을 닫는다
 
 /* ============================================================
  * 출근 체크 메뉴. 기록은 근무 날짜(state.days) 하나뿐이라 배정 창·배정 현황·대시보드의 버튼과 항상 같은 내용이다.
@@ -2669,8 +2704,8 @@ on('sheet-print', () => {
 const telOf = (p) => { const d = p.phone.replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 8 ? d : ''; };
 function callButtons(p, date) {
   const tel = telOf(p); if (!tel) return html`<span class="calls"><button type="button" class="btn small" data-act="phone-add" data-id="${p.id}" data-key="ph-${p.id}" aria-label="${p.name} 전화번호 넣기">번호 넣기</button></span>`;
-  const msg = smsText(p, date);
-  return html`<span class="calls"><a class="btn small" href="tel:${tel}" data-key="call-${p.id}" aria-label="${p.name} 전화 걸기" title="${p.phone}">전화</a><a class="btn small" href="sms:${tel}?&body=${encodeURIComponent(msg)}" data-key="sms-${p.id}" aria-label="${p.name} 문자 쓰기">문자</a></span>`;
+  const sms = state.notice.smsMore.length ? html`<button type="button" class="btn small" data-act="sms-pick" data-id="${p.id}" data-date="${date || ''}" data-key="sms-${p.id}" aria-label="${p.name} 문자 고르기">문자</button>` : html`<a class="btn small" href="${smsHref(p, smsText(p, date))}" data-key="sms-${p.id}" aria-label="${p.name} 문자 쓰기">문자</a>`;
+  return html`<span class="calls"><a class="btn small" href="tel:${tel}" data-key="call-${p.id}" aria-label="${p.name} 전화 걸기" title="${p.phone}">전화</a>${sms}</span>`;
 }
 on('phone-add', (el) => {
   const p = personOf(state, el.dataset.id); if (!p) return;
@@ -3028,7 +3063,7 @@ const GUIDES = {
     ['#view .toolbar [data-act="bulk-open"]', '여러 명 한 번에', '엑셀 표를 복사해 그대로 붙여넣으세요.'],
     ['#pp-q', '검색', '이름, 전화번호로 찾습니다.'],
     ['#people-table .calls', '바로 전화·문자', '누르면 전화나 문자 앱이 열립니다. 번호가 없으면 바로 넣을 수 있습니다.'],
-    ['[data-key="sms-open"]', '문자 문구', '문자 버튼을 누를 때 채워지는 글을 정해 둡니다. 직원 문자와 대타 문자가 따로 있습니다.'],
+    ['[data-key="sms-open"]', '문자 문구', '문자 버튼을 누를 때 채워지는 글을 정해 둡니다. 안내 문자처럼 이름을 붙여 새 종류도 추가할 수 있습니다.'],
     ['#people-table [data-act="off-person"]', '휴무 정하기', '그 직원의 휴무 달력으로 바로 이동합니다.'],
     ['#people-table [data-act="person-edit"]', '정보 수정', '이름이나 구분을 바꿔도 지난 근무 기록은 당시 그대로 남길 수 있습니다.'],
     ['#people-table [data-act="person-delete"]', '직원 삭제', '앞으로의 배정에서 빠집니다. 지난 근무 기록은 남습니다.'],
