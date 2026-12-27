@@ -191,7 +191,7 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 .calls{vertical-align:middle}.calls a.btn,.calls [data-act=sms-pick]{color:var(--blue)}#people-table .calls{gap:4px}#sms pre{font-family:inherit}
 @media(max-width:640px){#people-table td[data-l="전화"]{white-space:nowrap;letter-spacing:-.02em}#people-table td[data-l="전화"]::before{flex-basis:44px}}
 .plan{color:var(--ink3);font-size:12px;white-space:nowrap}.date-btn.next{border-style:dashed;color:var(--ink3)}
-.pay-types{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.pt-row{display:grid;grid-template-columns:64px minmax(0,170px) minmax(0,170px) minmax(0,1fr);gap:4px 12px;align-items:end;padding:8px 0}.pt-row>.type{align-self:center;padding-top:20px}.pt-row label{font-size:13px;color:var(--ink2)}.pt-row p{margin:0 0 8px;font-size:12.5px}.pt-row+.pt-row{border-top:1px solid var(--line)}
+.pay-types{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.pt-row{display:grid;grid-template-columns:88px minmax(0,160px) minmax(0,170px) minmax(0,1fr);gap:4px 12px;align-items:end;padding:8px 0}.pt-row>.type{align-self:center;padding-top:20px}.pt-row label{font-size:13px;color:var(--ink2)}.pt-row p{margin:0 0 8px;font-size:12.5px}.pt-row+.pt-row{border-top:1px solid var(--line)}
 @media(max-width:640px){.pt-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pt-row>.type,.pt-row p{grid-column:1/-1;padding-top:0;margin:0}}
 .unit{min-width:0}.unit input{width:100%}
 table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats [data-l="잔업"]{white-space:nowrap}table.stats .work .meter{width:64px}table.stats .work b{margin-right:4px}table.stats .work .tag{margin-left:4px}
@@ -206,6 +206,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 @media(max-width:640px){.cell-top .hol{margin:0;font-size:10px;line-height:1.2;letter-spacing:-.06em;white-space:normal;overflow-wrap:anywhere}}
 @media print{.pr .hol{color:#b00020}}
 .pick-add{justify-content:center;border-style:dashed;color:var(--blue)}
+.ride{white-space:nowrap;font-weight:500}#pay-ride .hint{margin:8px 0 4px}.ride-all{align-items:center;gap:8px;margin:8px 0}.ride-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.ride-row b{min-width:0;overflow-wrap:anywhere}.ride-row .seg{flex:none}.ride-row .seg button{min-width:64px}
 </style>
 <style id="print-page"></style>
 </head>
@@ -222,7 +223,7 @@ const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 17;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 18;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -234,6 +235,8 @@ const TYPES = [
 ];
 const NONE_TYPE = { id: 'none', label: '구분 미설정', short: '미설정' };
 const TYPE_IDS = TYPES.map((t) => t.id);
+/** 고정인원이 타고 오는 방법. 수당 계산에만 쓰고 배정 순서에는 영향을 주지 않는다 */
+const RIDES = ['shuttle', 'car'];
 const typeInfo = (id) => TYPES.find((t) => t.id === id) || NONE_TYPE;
 const REASONS = ['근무태만', '무단결근', '지각', '무단이탈', '기타'];
 const GENDERS = ['여성', '남성', '기타'];
@@ -700,7 +703,7 @@ function checkStaffRows(st, rows, today) {
 const makePerson = (f) => ({
   id: f.id || newId(), name: f.name, type: f.type, phone: f.phone || '', birth: f.birth || '', gender: f.gender || '', contractStart: f.contractStart || '', contractEnd: f.contractEnd || '',
   offRules: f.weekly && f.weekly.length ? [{ from: '', days: [...f.weekly].sort() }] : [], offDates: uniq(f.offDates || []).sort(), workDates: [],
-  active: true, deletedAt: null, createdAt: f.createdAt || new Date().toISOString(), pay: null,
+  active: true, deletedAt: null, createdAt: f.createdAt || new Date().toISOString(), pay: null, ride: RIDES.includes(f.ride) ? f.ride : '',
 });
 
 /** 기존 텍스트 일괄 입력: "일자, 총물량, 슈트 원물량, 필요 인원" (탭 구분이면 천 단위 쉼표 허용) */
@@ -808,7 +811,7 @@ function sanitizeState(src) {
   for (const p of src.people) {
     if (!isObj(p) || !okId(p.id) || !str(p.name, LIMITS.name) || ids.has(p.id)) { notes.push('이름 또는 ID가 잘못된 인원 1건 제외'); continue; }
     ids.add(p.id);
-    const q = makePerson({ id: p.id, name: str(p.name, LIMITS.name), type: TYPE_IDS.includes(p.type) ? p.type : 'none', phone: str(p.phone, LIMITS.phone), birth: isDate(p.birth) ? p.birth : '', gender: GENDERS.includes(p.gender) ? p.gender : '', contractStart: isDate(p.contractStart) ? p.contractStart : '', contractEnd: isDate(p.contractEnd) ? p.contractEnd : '', offDates: (Array.isArray(p.offDates) ? p.offDates : []).filter(isDate), createdAt: stamp(p.createdAt) || undefined });
+    const q = makePerson({ id: p.id, name: str(p.name, LIMITS.name), type: TYPE_IDS.includes(p.type) ? p.type : 'none', phone: str(p.phone, LIMITS.phone), birth: isDate(p.birth) ? p.birth : '', gender: GENDERS.includes(p.gender) ? p.gender : '', contractStart: isDate(p.contractStart) ? p.contractStart : '', contractEnd: isDate(p.contractEnd) ? p.contractEnd : '', offDates: (Array.isArray(p.offDates) ? p.offDates : []).filter(isDate), createdAt: stamp(p.createdAt) || undefined, ride: p.ride });
     q.offRules = (Array.isArray(p.offRules) ? p.offRules : []).filter((r) => isObj(r) && (r.from === '' || isDate(r.from)) && Array.isArray(r.days)).map((r) => ({ from: r.from, days: uniq(r.days.filter((j) => Number.isInteger(j) && j >= 0 && j <= 6)).sort() })).sort((a, b) => (a.from < b.from ? -1 : 1));
     q.workDates = uniq((Array.isArray(p.workDates) ? p.workDates : []).filter(isDate)).sort();
     q.active = p.active !== false; q.deletedAt = q.active ? null : stamp(p.deletedAt); if (p.purged) q.purged = true; q.pay = cleanPersonPay(p.pay);
@@ -909,13 +912,18 @@ const ratesOf = (st, ym) => st.settings.pay.rates[ym.slice(0, 4)] || presetRates
 const money = (v) => (Number.isFinite(v) && v >= 0 && v <= PAY_MAX ? Math.round(v) : null);
 const cleanRates = (r) => (isObj(r) && ['np', 'hi', 'care', 'ei'].every((k) => typeof r[k] === 'number' && r[k] >= 0 && r[k] <= 100) ? { np: r.np, hi: r.hi, care: r.care, ei: r.ei } : null);
 const isTax = (t) => TAX_MODES.some(([v]) => v === t);
-const blankPay = () => ({ day: null, ot: null, hours: 8, mul: 1.5, tax: 'f33', rates: {}, types: Object.fromEntries(TYPE_IDS.map((t) => [t, { day: null, ot: null }])) });
-/** 이 구분의 하루·잔업 수당. 구분별로 정하지 않은 값은 공통 기본 수당을 쓴다 */
-const typePay = (set, type) => { const t = set.types[type] || {}; return { day: t.day != null ? t.day : set.day, ot: t.ot != null ? t.ot : set.ot }; };
+const FIXED_RIDE = { shuttle: 'fixedShuttle', car: 'fixedCar' };
+const PAY_KEYS = [...TYPE_IDS, ...Object.values(FIXED_RIDE)];
+/** 이 사람에게 적용할 수당 칸. 고정인원은 셔틀·자차 표시에 따라 나뉜다 */
+const payKey = (type, ride) => (type === 'fixed' && FIXED_RIDE[ride]) || type;
+const blankPay = () => ({ day: null, ot: null, hours: 8, mul: 1.5, tax: 'f33', rates: {}, types: Object.fromEntries(PAY_KEYS.map((t) => [t, { day: null, ot: null }])) });
+/** 빈칸이면 차례로 넘어간다: 고정·셔틀 → 고정 → 셔틀 → 공통 */
+const payChain = (key) => (key === 'fixedShuttle' ? [key, 'fixed', 'shuttle'] : key === 'fixedCar' ? [key, 'fixed', 'car'] : [key]);
+const typePay = (set, key) => { const pick = (f) => { const k = payChain(key).find((t) => set.types[t] && set.types[t][f] != null); return k ? { v: set.types[k][f], from: k } : { v: set[f], from: '' }; }, day = pick('day'), ot = pick('ot'); return { day: day.v, ot: ot.v, from: day.from }; };
 function cleanPaySettings(s) {
   const p = blankPay(); if (!isObj(s)) return p;
   p.day = money(s.day); p.ot = money(s.ot); if (typeof s.hours === 'number' && s.hours > 0 && s.hours <= 24) p.hours = s.hours; if (typeof s.mul === 'number' && s.mul >= 1 && s.mul <= 5) p.mul = s.mul; if (isTax(s.tax)) p.tax = s.tax;
-  if (isObj(s.types)) for (const t of TYPE_IDS) if (isObj(s.types[t])) p.types[t] = { day: money(s.types[t].day), ot: money(s.types[t].ot) };
+  if (isObj(s.types)) for (const t of PAY_KEYS) if (isObj(s.types[t])) p.types[t] = { day: money(s.types[t].day), ot: money(s.types[t].ot) };
   if (isObj(s.rates)) for (const [y, r] of Object.entries(s.rates)) { const c = /^\d{4}$/.test(y) && cleanRates(r); if (c) p.rates[y] = c; }
   return p;
 }
@@ -939,7 +947,7 @@ function cleanPayroll(src) {
 }
 /** 한 사람 계산. days = 날짜별 잔업 분 목록 */
 function payOf(set, own, rates, x, adj, days) {
-  const cut = (n) => Math.floor(n / 10 + 1e-7) * 10, kind = own && own.kind === 'month' ? 'month' : 'day', std = typePay(set, x.type), base = own && own.base != null ? own.base : kind === 'day' ? std.day : null;
+  const cut = (n) => Math.floor(n / 10 + 1e-7) * 10, kind = own && own.kind === 'month' ? 'month' : 'day', std = typePay(set, x.pk || x.type), base = own && own.base != null ? own.base : kind === 'day' ? std.day : null;
   const auto = base == null ? null : Math.round((kind === 'month' ? base / 209 : base / set.hours) * set.mul), otRate = own && own.ot != null ? own.ot : std.ot != null ? std.ot : auto;
   const a = adj || { plus: 0, free: 0, minus: 0, tax: null, memo: '' }, mode = (own && own.tax) || set.tax, missing = base == null || (x.otMin > 0 && otRate == null);
   const basePay = base == null ? 0 : kind === 'month' ? base : base * x.work, otPay = Math.round((x.otMin / 60) * (otRate || 0)), wage = basePay + otPay + a.plus;
@@ -967,7 +975,7 @@ function payRows(st, ym, today) {
   for (const key of Object.keys(m.paid)) if (!has.has(key)) rows.push(blankRow(personOf(st, key), key));
   return { until: s.until, unchecked: s.unchecked, rows: rows.map((x) => {
     const p = personOf(st, x.key), came = Object.keys(x.marks).filter((k) => x.marks[k] !== 'absent'), snaps = m.paid[x.key] || {}, done = Object.keys(snaps), left = came.filter((k) => !snaps[k]);
-    const y = payOf(st.settings.pay, p && p.pay, rates, { ...x, work: left.length, otMin: left.reduce((n, k) => n + (x.ots[k] || 0), 0) }, m.adj[x.key], left.map((k) => x.ots[k] || 0));
+    const y = payOf(st.settings.pay, p && p.pay, rates, { ...x, pk: payKey(x.type, p && p.ride), work: left.length, otMin: left.reduce((n, k) => n + (x.ots[k] || 0), 0) }, m.adj[x.key], left.map((k) => x.ots[k] || 0));
     if (!done.length) return { ...y, paid: 0, odd: [] };
     for (const d of done) for (const f of SNAP_NUMS) if (f !== 'amt' && f !== 'otMin' && !(y.hand && ['np', 'hi', 'care', 'ei', 'it', 'local', 'tax'].includes(f))) y[f] += snaps[d][f];
     return { ...y, work: x.work, otMin: x.otMin, missing: y.missing && left.length > 0, net: y.gross - y.tax - y.minus, paid: done.reduce((n, d) => n + snaps[d].amt, 0), odd: done.filter((d) => !came.includes(d) || (x.ots[d] || 0) !== snaps[d].otMin).sort() };
@@ -978,10 +986,10 @@ function dayPayRows(st, date, today) {
   const ym = date.slice(0, 7), rates = ratesOf(st, ym);
   return monthSheet(st, ym, today).rows.filter((x) => x.marks[date] && x.marks[date] !== 'absent').map((x) => {
     const p = personOf(st, x.key), own = p && p.pay, min = x.ots[date] || 0; if (own && own.kind === 'month') return null;
-    return { ...payOf(st.settings.pay, own && { ...own, it: 0 }, rates, { ...x, work: 1, otMin: min }, null, [min]), snap: paidOf(st, ym, x.key)[date] || null };
+    return { ...payOf(st.settings.pay, own && { ...own, it: 0 }, rates, { ...x, pk: payKey(x.type, p && p.ride), work: 1, otMin: min }, null, [min]), snap: paidOf(st, ym, x.key)[date] || null };
   }).filter(Boolean);
 }
-function stripPay(st) { st.settings.pay = blankPay(); st.payroll = {}; for (const p of st.people) p.pay = null; }
+function stripPay(st) { st.settings.pay = blankPay(); st.payroll = {}; for (const p of st.people) { p.pay = null; p.ride = ''; } }
 
 /* ============================================================
  * 3. 안전한 HTML 템플릿 (모든 값 자동 이스케이프)
@@ -1980,7 +1988,7 @@ function peopleTable() {
     .filter((p) => filter === 'all' || (filter === 'locked' ? isLocked(state, p.id) : filter === 'warned' ? warnCount(state, p.id) > 0 : filter === 'contract' ? p.contractEnd && contractLeft(p) <= 30 : filter === 'nocontract' ? !p.contractEnd : filter === 'weekly' ? weeklyDays(p, today).length : offKind(p, today)));
   if (!list.length) return emptyMsg(state.people.length ? '조건에 맞는 인원이 없습니다.' : '등록된 인원이 없습니다.', !state.people.length && html`<button type="button" class="btn primary" data-act="bulk-open">일괄 등록 시작</button>`);
   return html`<table class="cards"><thead><tr><th>이름</th><th>구분</th><th>전화번호</th><th>생년월일</th><th>성별</th><th>계약 만료</th><th>고정휴무</th><th class="n">예정 휴무</th><th class="n">경고</th><th><span class="sr">작업</span></th></tr></thead><tbody>
-${list.map((p) => { const w = warnCount(state, p.id), wk = weeklyDays(p, today); return html`<tr><td class="lead"><b>${p.name}</b>${dup.get(p.name) > 1 && p.active && html` <span class="tag muted">동명이인${p.birth || p.phone ? '' : ' 구분정보 없음'}</span>`}</td><td data-l="구분">${typeTag(p.type)}</td><td data-l="전화">${p.phone || '—'}</td><td data-l="생년월일">${p.birth || '—'}</td><td data-l="성별">${p.gender || '—'}</td><td data-l="계약 만료">${p.contractEnd || '—'}${contractTag(p)}</td><td data-l="고정휴무">${wk.length ? WEEK_ORDER.filter((j) => wk.includes(j)).map((j) => WEEK[j]).join('·') : '—'}</td><td class="n" data-l="예정 휴무">${p.offDates.filter((d) => d >= today).length}일</td><td class="n" data-l="경고"><button type="button" class="link ${w >= WARN_LIMIT ? 'bad' : ''}" data-act="warn-person" data-id="${p.id}">${w}회${w >= WARN_LIMIT ? ' · 제외' : ''}</button></td>
+${list.map((p) => { const w = warnCount(state, p.id), wk = weeklyDays(p, today); return html`<tr><td class="lead"><b>${p.name}</b>${dup.get(p.name) > 1 && p.active && html` <span class="tag muted">동명이인${p.birth || p.phone ? '' : ' 구분정보 없음'}</span>`}</td><td data-l="구분">${typeTag(p.type)}${rideTag(p)}</td><td data-l="전화">${p.phone || '—'}</td><td data-l="생년월일">${p.birth || '—'}</td><td data-l="성별">${p.gender || '—'}</td><td data-l="계약 만료">${p.contractEnd || '—'}${contractTag(p)}</td><td data-l="고정휴무">${wk.length ? WEEK_ORDER.filter((j) => wk.includes(j)).map((j) => WEEK[j]).join('·') : '—'}</td><td class="n" data-l="예정 휴무">${p.offDates.filter((d) => d >= today).length}일</td><td class="n" data-l="경고"><button type="button" class="link ${w >= WARN_LIMIT ? 'bad' : ''}" data-act="warn-person" data-id="${p.id}">${w}회${w >= WARN_LIMIT ? ' · 제외' : ''}</button></td>
 <td class="ops">${p.active ? html`${callButtons(p)}<button type="button" class="btn small" data-act="off-person" data-id="${p.id}">휴무</button><button type="button" class="btn small" data-act="person-edit" data-id="${p.id}" data-key="pe-${p.id}">수정</button><button type="button" class="icon-btn" data-act="person-delete" data-id="${p.id}" aria-label="${p.name} 삭제">${icon('trash')}</button>` : html`<button type="button" class="btn small" data-act="person-restore" data-id="${p.id}">복원</button><button type="button" class="btn small danger-text" data-act="person-purge" data-id="${p.id}">개인정보 영구 삭제</button>`}</td></tr>`; })}</tbody></table>`;
 }
 on('people-tab', (el) => { ui.people.tab = el.dataset.v; render(); });
@@ -1993,10 +2001,11 @@ on('person-edit', (el) => personModal(el.dataset.id));
 function personModal(pid) {
   const p = pid && personOf(state, pid), t = p ? p.type : TYPE_IDS.includes(ui.people.tab) ? ui.people.tab : 'fixed';
   ui.offDrafts.person = offDraftFrom(p);
-  const before = () => ['name', 'type', 'phone', 'birth', 'gender', 'contractStart', 'contractEnd'].map((f) => $('pf-' + f).value).join('\u0001');
+  const before = () => ['name', 'type', 'phone', 'birth', 'gender', 'contractStart', 'contractEnd', 'ride'].map((f) => $('pf-' + f).value).join('\u0001');
   const el = openModal({ id: 'person', title: p ? '직원 정보 수정' : '인원 추가', body: html`<form id="pf" autocomplete="off"><div class="fields">
 <label>이름<input id="pf-name" maxlength="${LIMITS.name}" value="${p ? p.name : ''}" ${p ? '' : new Safe('autofocus')}></label>
-<label>근무 구분<select id="pf-type">${t === 'none' && html`<option value="">선택하세요</option>`}${TYPES.map((x) => html`<option value="${x.id}" ${x.id === t ? new Safe('selected') : ''}>${x.label}</option>`)}</select></label>
+<label>근무 구분<select id="pf-type" data-change="pf-type">${t === 'none' && html`<option value="">선택하세요</option>`}${TYPES.map((x) => html`<option value="${x.id}" ${x.id === t ? new Safe('selected') : ''}>${x.label}</option>`)}</select></label>
+<label id="pf-ride-w" ${t === 'fixed' ? '' : new Safe('hidden')}>고정인원 수당 구분<select id="pf-ride">${[['', '안 나눔'], ['shuttle', '셔틀'], ['car', '자차']].map(([v, l]) => html`<option value="${v}" ${v === (p ? p.ride : '') ? new Safe('selected') : ''}>${l}</option>`)}</select></label>
 <label>전화번호<input id="pf-phone" type="tel" maxlength="${LIMITS.phone}" placeholder="010-0000-0000" value="${p ? p.phone : ''}"></label>
 <label>생년월일<input id="pf-birth" inputmode="numeric" placeholder="19950101" value="${p ? p.birth : ''}"></label>
 <label>성별<select id="pf-gender">${['', ...GENDERS].map((g) => html`<option value="${g}" ${p && p.gender === g ? new Safe('selected') : ''}>${g || '선택 안 함'}</option>`)}</select></label>
@@ -2011,6 +2020,7 @@ ${p && html`<details class="fold"><summary><span>경고 이력</span><b>누적 $
   const start = before();
   el.querySelector('#pf').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.tagName === 'INPUT') { e.preventDefault(); el.querySelector('.modal-foot .primary').click(); } });
 }
+onInput('pf-type', (el) => { $('pf-ride-w').hidden = el.value !== 'fixed'; });
 on('person-to-warn', async (el) => { const id = el.dataset.id; if (await closeModal('person')) { ui.warn = { q: '', pid: id, history: false }; go('warnings'); } });
 on('person-save', async (el) => {
   const pid = el.dataset.id || null, old = pid && personOf(state, pid);
@@ -2019,7 +2029,7 @@ on('person-save', async (el) => {
   ['name', 'type', 'phone', 'birth', 'contractStart', 'contractEnd'].forEach((f) => $('pf-' + f).setAttribute('aria-invalid', String(Boolean(errs[f]))));
   $('pf-msg').textContent = first ? errs[first] : '';
   if (first) { $('pf-' + first).focus(); return; }
-  const f = r.person, d = ui.offDrafts.person, digits = f.phone.replace(/\D/g, '');
+  const f = { ...r.person, ride: r.person.type === 'fixed' ? $('pf-ride').value : old ? old.ride : '' }, d = ui.offDrafts.person, digits = f.phone.replace(/\D/g, '');
   const same = activePeople(state).filter((p) => p.id !== pid && p.name === f.name);
   if (same.length && (!old || old.name !== f.name)) {
     if (same.some((p) => (digits && p.phone.replace(/\D/g, '') === digits) || (f.birth && p.birth === f.birth))) { $('pf-msg').textContent = '이름과 연락처(또는 생년월일)가 같은 직원이 이미 있습니다.'; $('pf-name').focus(); return; }
@@ -2040,7 +2050,7 @@ on('person-save', async (el) => {
     if (!scope) return;
   }
   const ok = await changePerson(pid, `${f.name} 정보 수정`, (p) => {
-    Object.assign(p, { name: f.name, type: f.type, phone: f.phone, birth: f.birth, gender: f.gender, contractStart: f.contractStart, contractEnd: f.contractEnd });
+    Object.assign(p, { name: f.name, type: f.type, phone: f.phone, birth: f.birth, gender: f.gender, contractStart: f.contractStart, contractEnd: f.contractEnd, ride: f.ride });
     if (d.dirty) applyOffDraft(p, d);
   });
   if (!ok) return;
@@ -2058,7 +2068,7 @@ function addPerson(st, f, link) {
   const old = link && st.people.find((p) => !p.active && !p.purged && p.name === f.name), p = makePerson(f);
   if (!old) { st.people.push(p); return p; }
   st.people.splice(st.people.indexOf(old), 1);                            // 등록 순서상 맨 뒤로, ID와 이력은 유지
-  Object.assign(old, { ...p, id: old.id, phone: p.phone || old.phone, birth: p.birth || old.birth, gender: p.gender || old.gender, contractStart: p.contractStart || old.contractStart, contractEnd: p.contractEnd || old.contractEnd, pay: old.pay });
+  Object.assign(old, { ...p, id: old.id, phone: p.phone || old.phone, birth: p.birth || old.birth, gender: p.gender || old.gender, contractStart: p.contractStart || old.contractStart, contractEnd: p.contractEnd || old.contractEnd, pay: old.pay, ride: p.ride || old.ride });
   st.people.push(old); return old;
 }
 on('person-delete', async (el) => {
@@ -2075,7 +2085,7 @@ on('person-restore', (el) => { const p = personOf(state, el.dataset.id); commit(
 on('person-purge', async (el) => {
   const p = personOf(state, el.dataset.id);
   if (!(await ask('개인정보 영구 삭제', `${p.name} 님의 연락처·생년월일·성별·휴무·경고 기록을 완전히 지웁니다. 지난 근무표의 이름만 남고 되돌릴 수 없습니다.\n이미 받아 둔 백업 파일의 내용은 지워지지 않습니다.`, [{ label: '영구 삭제', value: true, kind: 'danger' }]))) return;
-  commit(`${p.name} 영구 삭제`, (st) => { const x = personOf(st, p.id); Object.assign(x, { phone: '', birth: '', gender: '', contractStart: '', contractEnd: '', offRules: [], offDates: [], workDates: [], purged: true, pay: null }); for (const m of Object.values(st.payroll)) { delete m.adj[p.id]; delete m.paid[p.id]; if (m.closed) for (const y of m.closed.rows) if (y.key === p.id) y.memo = ''; } st.warnings = st.warnings.filter((w) => w.personId !== p.id); }, { undo: false });
+  commit(`${p.name} 영구 삭제`, (st) => { const x = personOf(st, p.id); Object.assign(x, { phone: '', birth: '', gender: '', contractStart: '', contractEnd: '', offRules: [], offDates: [], workDates: [], purged: true, pay: null, ride: '' }); for (const m of Object.values(st.payroll)) { delete m.adj[p.id]; delete m.paid[p.id]; if (m.closed) for (const y of m.closed.rows) if (y.key === p.id) y.memo = ''; } st.warnings = st.warnings.filter((w) => w.personId !== p.id); }, { undo: false });
   undoStack = []; autoBackups().forEach(safeStorage.del); render(); toast('영구 삭제했습니다');
 });
 
@@ -2324,10 +2334,14 @@ const won = (n) => `${fmt(n)}원`;
 const payClosed = (ym) => (state.payroll[ym] && state.payroll[ym].closed) || null;
 const payNow = () => { const c = payClosed(payUi.ym); return c ? { ...c, unchecked: [], closed: c } : payRows(state, payUi.ym, today); };
 const RATE_FIELDS = [['np', '국민연금'], ['hi', '건강보험'], ['care', '장기요양 (건강보험료의)'], ['ei', '고용보험']];
-const payForm = () => { const p = state.settings.pay, r = ratesOf(state, payUi.ym), n = (v) => (v == null ? '' : fmt(v)); return { day: n(p.day), ot: n(p.ot), hours: String(p.hours), mul: String(p.mul), tax: p.tax, ...Object.fromEntries(TYPES.flatMap((t) => [[`${t.id}-day`, n(p.types[t.id].day)], [`${t.id}-ot`, n(p.types[t.id].ot)]])), ...Object.fromEntries(RATE_FIELDS.map(([k]) => [k, String(r[k])])) }; };
+const PAY_ROWS = [{ id: 'fixed', short: '고정', type: 'fixed' }, { id: 'fixedShuttle', short: '고정·셔틀', type: 'fixed' }, { id: 'fixedCar', short: '고정·자차', type: 'fixed' }, ...TYPES.filter((t) => t.id !== 'fixed').map((t) => ({ id: t.id, short: t.short, type: t.id }))];
+const payRowTag = (t) => html`<span class="type t-${t.type}"><i></i>${t.short}</span>`;
+const rideOf = (p) => (p && p.type === 'fixed' ? p.ride : '');
+const rideTag = (p) => (rideOf(p) ? html`<span class="ride">·${typeInfo(p.ride).short}</span>` : '');
+const payForm = () => { const p = state.settings.pay, r = ratesOf(state, payUi.ym), n = (v) => (v == null ? '' : fmt(v)); return { day: n(p.day), ot: n(p.ot), hours: String(p.hours), mul: String(p.mul), tax: p.tax, ...Object.fromEntries(PAY_ROWS.flatMap((t) => [[`${t.id}-day`, n(p.types[t.id].day)], [`${t.id}-ot`, n(p.types[t.id].ot)]])), ...Object.fromEntries(RATE_FIELDS.map(([k]) => [k, String(r[k])])) }; };
 /** 접힌 줄에 보일 요약: 구분마다 다르면 구분별로 */
-const paySummary = () => { const p = state.settings.pay, list = TYPES.map((t) => [t.short, typePay(p, t.id).day]), set = list.filter(([, v]) => v != null); if (!set.length) return '아직 안 정함'; const same = set.length === list.length && set.every(([, v]) => v === set[0][1]); return `${same ? `하루 ${won(set[0][1])}` : set.map(([l, v]) => `${l} ${fmt(v)}`).join(' · ')} · ${TAX_SHORT[p.tax]}`; };
-const payUnset = () => TYPES.every((t) => typePay(state.settings.pay, t.id).day == null);
+const paySummary = () => { const p = state.settings.pay, list = PAY_ROWS.filter((t) => TYPE_IDS.includes(t.id) || p.types[t.id].day != null).map((t) => [t.short, typePay(p, t.id).day]), set = list.filter(([, v]) => v != null); if (!set.length) return '아직 안 정함'; const same = set.length === list.length && set.every(([, v]) => v === set[0][1]); return `${same ? `하루 ${won(set[0][1])}` : set.map(([l, v]) => `${l} ${fmt(v)}`).join(' · ')} · ${TAX_SHORT[p.tax]}`; };
+const payUnset = () => PAY_ROWS.every((t) => typePay(state.settings.pay, t.id).day == null);
 const payFormNow = () => Object.fromEntries([...document.querySelectorAll('#pay-set [data-p]')].map((el) => [el.dataset.p, el.value]));
 const payDirty = () => Boolean(payUi && $('pay-set') && JSON.stringify(payFormNow()) !== JSON.stringify(payUi.base));
 const numField = (label, attrs, unit) => html`<label>${label}<span class="unit"><input ${new Safe(attrs)} inputmode="decimal" autocomplete="off"><i>${unit}</i></span></label>`;
@@ -2337,17 +2351,41 @@ on('pay-open', () => {
     beforeClose: async () => !payDirty() || Boolean(await ask('저장하지 않은 변경이 있어요', '기본 수당 변경을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])) });
   drawPayForm(); drawPay();
 });
-const refreshPay = () => { if (payUi && modals.some((m) => m.id === 'pay')) { if (!payDirty()) drawPayForm(); drawPay(); if (dpUi) drawDp(); } };
+const refreshPay = () => { if (payUi && modals.some((m) => m.id === 'pay')) { if (!payDirty()) drawPayForm(); else drawRideBar(); drawPay(); if (dpUi) drawDp(); } };
 function drawPayForm() {
   const f = payForm(), year = payUi.ym.slice(0, 4), old = $('pay-set'); if (old) payUi.open = old.open;
   const val = (k) => `data-p="${k}" data-in="pay-set" id="pay-${k}" value="${f[k]}"`;
   fill('pay-form', html`<details class="fold" id="pay-set" ${payUi.open ? new Safe('open') : ''}><summary><span>기본 수당 · 세금</span><b>${paySummary()}</b></summary><div class="fold-in"><div class="fields">
 ${numField('공통 하루 수당', val('day') + ' placeholder="예: 100,000"', '원')}${numField('공통 잔업 1시간', val('ot') + ' placeholder="비우면 자동 계산"', '원')}<label>세금·보험<select data-p="tax" data-change="pay-set" id="pay-tax">${TAX_MODES.map(([v, l]) => html`<option value="${v}" ${v === f.tax ? new Safe('selected') : ''}>${l}</option>`)}</select></label></div>
-<div class="pay-types" id="pay-types"><h3>구분별 수당 <small>다르게 줄 구분만 넣으세요. 비우면 공통 수당을 씁니다.</small></h3>${TYPES.map((t) => html`<div class="pt-row" role="group" aria-label="${t.label}">${typeTag(t.id)}${numField('하루', val(t.id + '-day'), '원')}${numField('잔업 1시간', val(t.id + '-ot'), '원')}<p class="muted" id="pt-${t.id}"></p></div>`)}</div><p class="muted" id="pay-auto"></p>
+<div class="pay-types" id="pay-types"><h3>구분별 수당 <small>다르게 줄 구분만 넣으세요. 비우면 공통 수당을 씁니다.</small></h3><div id="pay-ride"></div>${PAY_ROWS.map((t) => html`<div class="pt-row" role="group" aria-label="${t.short}">${payRowTag(t)}${numField('하루', val(t.id + '-day'), '원')}${numField('잔업 1시간', val(t.id + '-ot'), '원')}<p class="muted" id="pt-${t.id}"></p></div>`)}</div><p class="muted" id="pay-auto"></p>
 <details class="fold"><summary><span>자동 계산 기준 · ${year}년 보험 요율</span></summary><div class="fold-in"><div class="fields">${numField('하루 기본 근무시간', val('hours'), '시간')}${numField('잔업 배수', val('mul'), '배')}</div><div class="fields rates">${RATE_FIELDS.map(([k, l]) => numField(l, val(k), '%'))}</div><p class="muted">직원 부담분입니다.${year === '2027' ? ' 고용보험은 1.0%로 올리는 개정안이 있으니 1월 급여 전에 확정 여부를 확인하세요.' : ''}${RATE_YEARS.includes(year) ? '' : ` ${year}년 요율이 아직 없어 가까운 해의 값입니다. 확인 후 바꾸세요.`}</p></div></details>
 <p class="field-msg" id="pay-msg" role="alert"></p><div class="row end"><button type="button" class="btn primary" data-act="pay-save" data-key="pay-save">기본 수당 저장</button></div></div></details>`);
-  payUi.base = payFormNow(); drawPayAuto();
+  payUi.base = payFormNow(); drawPayAuto(); drawRideBar();
 }
+function drawRideBar() {
+  const l = activePeople(state).filter((p) => p.type === 'fixed'), n = (v) => l.filter((p) => p.ride === v).length; if (!$('pay-ride')) return;
+  fill('pay-ride', l.length > 0 && html`<div class="hint info"><span><b>고정인원 ${l.length}명</b> 셔틀 ${n('shuttle')} · 자차 ${n('car')}${n('') ? ` · 안 나눔 ${n('')}` : ''}</span><button type="button" class="btn small" data-act="ride-open" data-key="ride-open">셔틀·자차 나누기</button></div>`);
+}
+/* ---------- 고정인원 셔틀·자차 나누기 ---------- */
+let rideUi = null;
+const rideList = () => activePeople(state).filter((p) => p.type === 'fixed').sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+const rideVal = (p) => rideUi[p.id] ?? p.ride, rideDirty = () => rideList().some((p) => rideVal(p) !== p.ride);
+on('ride-open', () => {
+  rideUi = {}; openModal({ id: 'ride', title: '고정인원 셔틀·자차 나누기', body: '', foot: html`<button type="button" class="btn" data-act="modal-close">취소</button><span class="grow"></span><button type="button" class="btn primary" data-act="ride-save" data-key="ride-save">저장</button>`, onClose: () => { rideUi = null; },
+    beforeClose: async () => !rideDirty() || Boolean(await ask('저장하지 않은 변경이 있어요', '나눈 내용을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])) }); drawRide();
+});
+function drawRide() {
+  const l = rideList(), rest = l.filter((p) => !rideVal(p)).length;
+  fill('ride-body', html`<p class="help">수당 계산에만 쓰입니다. 근무 구분은 고정 그대로이고 배정 순서도 바뀌지 않습니다. 한 번 더 누르면 지워집니다.</p>${rest > 0 && html`<div class="row ride-all"><span>안 나눈 ${rest}명 모두</span><button type="button" class="btn small" data-act="ride-rest" data-v="shuttle" data-key="ride-rest-s">셔틀로</button><button type="button" class="btn small" data-act="ride-rest" data-v="car" data-key="ride-rest-c">자차로</button></div>`}
+<div class="ride-list">${l.map((p) => html`<div class="ride-row"><b>${p.name}</b><div class="seg" role="group" aria-label="${p.name}">${RIDES.map((v) => html`<button type="button" class="${rideVal(p) === v ? 'on' : ''}" aria-pressed="${String(rideVal(p) === v)}" data-act="ride-set" data-id="${p.id}" data-v="${v}" data-key="ride-${p.id}-${v}">${typeInfo(v).short}</button>`)}</div></div>`)}</div>`);
+}
+on('ride-set', (el) => { const p = personOf(state, el.dataset.id); rideUi[p.id] = rideVal(p) === el.dataset.v ? '' : el.dataset.v; drawRide(); });
+on('ride-rest', (el) => { for (const p of rideList()) if (!rideVal(p)) rideUi[p.id] = el.dataset.v; drawRide(); });
+on('ride-save', async () => {
+  const l = rideList().filter((p) => rideVal(p) !== p.ride).map((p) => [p.id, rideVal(p)]);
+  if (l.length && !commit('고정인원 셔틀·자차 나누기', (st) => { for (const [id, v] of l) personOf(st, id).ride = v; })) return;
+  await closeModal('ride', true); drawRideBar(); if (payUi) drawPay(); toast('저장했습니다', 'ok');
+});
 /** 입력값 읽기. 잘못되면 {err, f} */
 function readPayForm() {
   const v = payFormNow(), day = parseNum(v.day, { max: PAY_MAX, int: true }), ot = parseNum(v.ot, { max: PAY_MAX, int: true }), hours = parseNum(v.hours, { max: 24 }), mul = parseNum(v.mul, { max: 5 }), rates = Object.fromEntries(RATE_FIELDS.map(([k]) => [k, parseNum(v[k], { max: 100 })]));
@@ -2356,14 +2394,14 @@ function readPayForm() {
   if (!(hours > 0)) return { err: '하루 기본 근무시간을 확인하세요.', f: 'hours' };
   if (!(mul >= 1)) return { err: '잔업 배수는 1 이상으로 입력하세요.', f: 'mul' };
   const types = {};
-  for (const t of TYPES) { const x = types[t.id] = {}; for (const [k, l] of [['day', '하루'], ['ot', '잔업']]) { x[k] = parseNum(v[`${t.id}-${k}`], { max: PAY_MAX, int: true }); if (Number.isNaN(x[k])) return { err: `${t.short} ${l} 수당은 원 단위 숫자로 입력하세요.`, f: `${t.id}-${k}` }; } }
+  for (const t of PAY_ROWS) { const x = types[t.id] = {}; for (const [k, l] of [['day', '하루'], ['ot', '잔업']]) { x[k] = parseNum(v[`${t.id}-${k}`], { max: PAY_MAX, int: true }); if (Number.isNaN(x[k])) return { err: `${t.short} ${l} 수당은 원 단위 숫자로 입력하세요.`, f: `${t.id}-${k}` }; } }
   const bad = RATE_FIELDS.find(([k]) => rates[k] == null || Number.isNaN(rates[k])); if (bad) return { err: `${bad[1]} 요율을 확인하세요.`, f: bad[0] };
   return { day, ot, hours, mul, tax: v.tax, rates, types };
 }
 function drawPayAuto() {
   const r = readPayForm(), auto = (day) => Math.round((day / r.hours) * r.mul);
-  for (const t of TYPES) {                                                  // 빈칸이면 무엇이 적용되는지 구분마다 보여 준다
-    const e = r.err ? null : typePay(r, t.id); $('pt-' + t.id).textContent = !e ? '' : e.day == null ? '아직 안 정함' : `적용: 하루 ${won(e.day)} · 잔업 ${won(e.ot != null ? e.ot : auto(e.day))}`;
+  for (const t of PAY_ROWS) {                                               // 빈칸이면 무엇이 적용되는지 구분마다 보여 준다
+    const e = r.err ? null : typePay(r, t.id); $('pt-' + t.id).textContent = !e ? '' : e.day == null ? '아직 안 정함' : `적용: 하루 ${won(e.day)} · 잔업 ${won(e.ot != null ? e.ot : auto(e.day))}${e.from && e.from !== t.id ? ` (${PAY_ROWS.find((x) => x.id === e.from).short} 수당)` : ''}`;
   }
   $('pay-auto').textContent = `잔업 수당을 모두 비우면 하루 수당 ÷ ${r.err ? '기본 근무시간' : r.hours + '시간'} × ${r.err ? '배수' : r.mul}로 계산합니다. 한 사람만 다르면 아래 표의 수정에서 따로 정하세요.`;
 }
@@ -2386,7 +2424,7 @@ ${heavy.length > 0 && !c && html`<div class="hint info"><span>한 달에 8일 �
 <dl class="mini strip pay-sum"><div><dt>실지급 합계</dt><dd>${won(sum('net'))}</dd></div><div><dt>세금 떼기 전</dt><dd>${won(sum('gross'))}</dd></div><div><dt>세금·보험</dt><dd>${won(sum('tax'))}</dd></div><div><dt>잔업 수당</dt><dd class="ot-text">${won(sum('otPay'))}</dd></div></dl>
 ${paid > 0 && html`<div class="hint info pay-left"><span>이미 일당으로 준 돈 <b>${won(paid)}</b> · 앞으로 줄 돈 <b>${won(sum('net') - paid)}</b></span></div>`}
 ${odd.length > 0 && html`<div class="hint warn"><span><b>일당을 준 뒤 근무나 잔업이 바뀐 날이 있습니다.</b> ${odd.slice(0, 5).map((x) => `${x.name} ${x.odd.map((d) => `${+d.slice(8)}일`).join('·')}`).join(', ')}${odd.length > 5 ? ' 등' : ''} · 일당 지급에서 취소하고 다시 지급하세요.</span></div>`}
-${r.rows.length ? html`<div class="table-wrap" data-scroll="pay"><table class="cards pay"><thead><tr><th>이름</th><th>구분</th><th class="n">근무</th><th class="n">기본급</th><th class="n">잔업</th><th class="n">추가</th><th class="n">세금·보험</th><th class="n">공제</th><th class="n">실지급</th><th><span class="sr">작업</span></th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b>${x.own && html` <span class="tag muted">개별</span>`}</td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="근무">${x.work}일${plan.get(x.key) ? html`<small class="subl">예정 ${plan.get(x.key)}일</small>` : ''}</td><td class="n" data-l="기본급">${x.missing && !x.base ? html`<span class="warn">미정</span>` : won(x.basePay)}</td><td class="n ot-text" data-l="잔업">${x.otMin ? html`${won(x.otPay)}<small class="subl">${durText(x.otMin)}</small>` : '—'}</td><td class="n" data-l="추가">${x.plus + x.free ? won(x.plus + x.free) : '—'}</td><td class="n" data-l="세금·보험">${x.tax ? won(x.tax) : '—'}<small class="subl">${x.hand ? '직접 입력' : TAX_SHORT[x.mode]}</small></td><td class="n" data-l="공제">${x.minus ? won(x.minus) : '—'}</td><td class="n ${x.net < 0 ? 'bad' : ''}" data-l="실지급"><b>${won(x.net)}</b>${x.paid ? html`<small class="subl">남은 돈 ${won(x.net - x.paid)}</small>` : ''}</td><td class="ops"><button type="button" class="btn small" data-act="payp-open" data-id="${x.key}" data-key="payp-${x.key}" aria-label="${x.name} 월급 ${c ? '내역' : '수정'}">${c ? '내역' : '수정'}</button></td></tr>`)}</tbody></table></div>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}<p class="muted">참고용 계산입니다. 주휴수당·야간수당은 자동으로 붙지 않으니 해당되면 수정에서 추가 수당에 넣으세요.</p>`);
+${r.rows.length ? html`<div class="table-wrap" data-scroll="pay"><table class="cards pay"><thead><tr><th>이름</th><th>구분</th><th class="n">근무</th><th class="n">기본급</th><th class="n">잔업</th><th class="n">추가</th><th class="n">세금·보험</th><th class="n">공제</th><th class="n">실지급</th><th><span class="sr">작업</span></th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b>${x.own && html` <span class="tag muted">개별</span>`}</td><td data-l="구분">${typeTag(x.type)}${!c && x.type === 'fixed' && rideTag(personOf(state, x.key))}</td><td class="n" data-l="근무">${x.work}일${plan.get(x.key) ? html`<small class="subl">예정 ${plan.get(x.key)}일</small>` : ''}</td><td class="n" data-l="기본급">${x.missing && !x.base ? html`<span class="warn">미정</span>` : won(x.basePay)}</td><td class="n ot-text" data-l="잔업">${x.otMin ? html`${won(x.otPay)}<small class="subl">${durText(x.otMin)}</small>` : '—'}</td><td class="n" data-l="추가">${x.plus + x.free ? won(x.plus + x.free) : '—'}</td><td class="n" data-l="세금·보험">${x.tax ? won(x.tax) : '—'}<small class="subl">${x.hand ? '직접 입력' : TAX_SHORT[x.mode]}</small></td><td class="n" data-l="공제">${x.minus ? won(x.minus) : '—'}</td><td class="n ${x.net < 0 ? 'bad' : ''}" data-l="실지급"><b>${won(x.net)}</b>${x.paid ? html`<small class="subl">남은 돈 ${won(x.net - x.paid)}</small>` : ''}</td><td class="ops"><button type="button" class="btn small" data-act="payp-open" data-id="${x.key}" data-key="payp-${x.key}" aria-label="${x.name} 월급 ${c ? '내역' : '수정'}">${c ? '내역' : '수정'}</button></td></tr>`)}</tbody></table></div>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}<p class="muted">참고용 계산입니다. 주휴수당·야간수당은 자동으로 붙지 않으니 해당되면 수정에서 추가 수당에 넣으세요.</p>`);
   fill('pay-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${r.rows.length > 0 && html`<button type="button" class="btn" data-act="pay-csv" data-key="pay-csv">${icon('out')}엑셀(CSV)</button><button type="button" class="btn ${c ? 'primary' : ''}" data-act="pay-print" data-key="pay-print">${icon('print')}인쇄</button>${!c && html`<button type="button" class="btn primary" data-act="pay-close" data-key="pay-close">이 달 확정</button>`}`}`);
 }
 on('pay-step', (el) => {
@@ -2416,7 +2454,7 @@ on('payp-open', (el) => {
   if (payDirty()) { toast('바꾼 기본 수당을 먼저 저장하세요', 'bad'); return; }
   const key = el.dataset.id, x = payRowOf(key), c = payClosed(payUi.ym); if (!x) return;
   if (c) { openModal({ id: 'payp', title: `${x.name} · ${monthLabel(payUi.ym)}`, body: payLines(x), foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span><button type="button" class="btn primary" data-act="payp-copy" data-id="${key}" data-key="payp-copy">${icon('copy')}내역 복사</button>` }); return; }
-  const p = personOf(state, key), own = (p && p.pay) || { kind: 'day', base: null, ot: null, tax: '', it: 0 }, a = (state.payroll[payUi.ym] && state.payroll[payUi.ym].adj[key]) || { plus: 0, free: 0, minus: 0, tax: null, memo: '' }, s = { ...state.settings.pay, ...typePay(state.settings.pay, x.type) };
+  const p = personOf(state, key), own = (p && p.pay) || { kind: 'day', base: null, ot: null, tax: '', it: 0 }, a = (state.payroll[payUi.ym] && state.payroll[payUi.ym].adj[key]) || { plus: 0, free: 0, minus: 0, tax: null, memo: '' }, s = { ...state.settings.pay, ...typePay(state.settings.pay, payKey(x.type, p && p.ride)) };
   payP = { key, kind: own.kind, person: Boolean(p) }; const n = (v) => (v ? fmt(v) : ''), at = (f, v) => `id="pp-${f}" data-in="payp" value="${v}"`;
   openModal({ id: 'payp', title: `${x.name} 월급 수정`, onClose: () => { payP = null; }, beforeClose: async () => paypVals() === payP.start || Boolean(await ask('저장하지 않은 변경이 있어요', '입력한 내용을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])),
     body: html`<section ${p ? '' : new Safe('hidden')}><h3>이 사람 수당 <small>계속 적용</small></h3><div id="pp-kind"></div><div class="fields">${numField(html`<span id="pp-base-l"></span>`, at('base', own.base == null ? '' : fmt(own.base)) + ` placeholder="${s.day == null ? '' : `기본 ${fmt(s.day)}`}"`, '원')}${numField('잔업 1시간 수당', at('ot', own.ot == null ? '' : fmt(own.ot)) + ` placeholder="${s.ot == null ? '비우면 자동' : `기본 ${fmt(s.ot)}`}"`, '원')}<label>세금·보험<select id="pp-mode" data-change="payp"><option value="">기본값 (${TAX_SHORT[s.tax]})</option>${TAX_MODES.map(([v, l]) => html`<option value="${v}" ${v === own.tax ? new Safe('selected') : ''}>${l}</option>`)}</select></label><div id="pp-it-w">${numField('매달 소득세', at('it', n(own.it)), '원')}</div></div></section>
