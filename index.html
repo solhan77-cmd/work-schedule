@@ -199,6 +199,12 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 .sms-tabs{margin-bottom:12px}.sms-tabs .add{display:inline-flex;align-items:center;gap:4px;border-style:dashed;color:var(--blue)}.sms-tabs .add svg{width:14px;height:14px}.sms-name{display:grid;gap:4px;margin-bottom:10px;max-width:360px}.sms-name input{width:100%;min-width:0}.sms-tabs .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .sms-pick{display:grid;gap:8px;margin-top:10px}.sms-pick a{display:grid;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);color:var(--ink);text-decoration:none}.sms-pick a:hover,.sms-pick a:focus-visible{border-color:var(--blue);background:var(--blue-s)}.sms-pick b{color:var(--blue)}.sms-pick span{color:var(--ink2);font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:360px){#sms-foot,#smspick-foot{flex-wrap:wrap}#sms-foot .btn.primary{flex:1 1 100%}}
+.slip-who{min-width:112px;text-align:center;white-space:nowrap}table.sheet .act{text-align:right}
+@media print{.pr-slip h1{font-size:20px}.pr-slip p{font-size:12px}.pr-slip h2{margin-top:14px}.pr-slip .pr-sum{table-layout:fixed;margin:8px 0}.pr-slip .pr-sum th,.pr-slip .pr-sum td{text-align:center;font-size:14px;padding:7px 4px}.pr-slip .pr-cal{margin-bottom:8px}.pr-slip .pr-cal td{font-size:12px;height:24mm}.pr-slip .pr-cal th{font-size:12px}}
+@media(max-width:640px){table.sheet .act{grid-column:1/-1}table.sheet .act .btn{width:100%}}
+.hol{color:#c4544f;font-style:normal;font-size:12px;font-weight:500}.cell-top .hol{margin:0 auto 0 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wd .hol{white-space:nowrap}
+@media(max-width:640px){.cell-top .hol{margin:0;font-size:10px;line-height:1.2;letter-spacing:-.06em;white-space:normal;overflow-wrap:anywhere}}
+@media print{.pr .hol{color:#b00020}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -260,6 +266,19 @@ const dow = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
 const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
 const addMonths = (ym, n) => { const [y, m] = ym.split('-').map(Number); return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7); };
 const monthDates = (ym) => { const [y, m] = ym.split('-').map(Number); return Array.from({ length: daysInMonth(y, m) }, (_, i) => `${ym}-${pad2(i + 1)}`); };
+/** 관공서 공휴일(대체공휴일·전국 선거일 포함). 음력 명절이 있어 표로 둔다. 새로 정해지는 임시공휴일은 여기에 더한다 */
+const HOLIDAYS = {
+  2025: '0101신정 0127임시공휴일 0128설날 연휴 0129설날 0130설날 연휴 0301삼일절 0303대체공휴일 0505어린이날·부처님오신날 0506대체공휴일 0603대통령선거 0606현충일 0815광복절 1003개천절 1005추석 연휴 1006추석 1007추석 연휴 1008대체공휴일 1009한글날 1225성탄절',
+  2026: '0101신정 0216설날 연휴 0217설날 0218설날 연휴 0301삼일절 0302대체공휴일 0501노동절 0505어린이날 0524부처님오신날 0525대체공휴일 0603지방선거 0606현충일 0717제헌절 0815광복절 0817대체공휴일 0924추석 연휴 0925추석 0926추석 연휴 1003개천절 1005대체공휴일 1009한글날 1225성탄절',
+  2027: '0101신정 0206설날 연휴 0207설날 0208설날 연휴 0209대체공휴일 0301삼일절 0501노동절 0503대체공휴일 0505어린이날 0513부처님오신날 0606현충일 0717제헌절 0719대체공휴일 0815광복절 0816대체공휴일 0914추석 연휴 0915추석 0916추석 연휴 1003개천절 1004대체공휴일 1009한글날 1011대체공휴일 1225성탄절 1227대체공휴일',
+  2028: '0101신정 0126설날 연휴 0127설날 0128설날 연휴 0301삼일절 0412국회의원선거 0501노동절 0502부처님오신날 0505어린이날 0606현충일 0717제헌절 0815광복절 1002추석 연휴 1003추석·개천절 1004추석 연휴 1005대체공휴일 1009한글날 1225성탄절',
+  2029: '0101신정 0212설날 연휴 0213설날 0214설날 연휴 0301삼일절 0501노동절 0505어린이날 0507대체공휴일 0520부처님오신날 0521대체공휴일 0606현충일 0717제헌절 0815광복절 0921추석 연휴 0922추석 0923추석 연휴 0924대체공휴일 1003개천절 1009한글날 1225성탄절',
+  2030: '0101신정 0202설날 연휴 0203설날 0204설날 연휴 0205대체공휴일 0301삼일절 0501노동절 0505어린이날 0506대체공휴일 0509부처님오신날 0606현충일 0717제헌절 0815광복절 0911추석 연휴 0912추석 0913추석 연휴 1003개천절 1009한글날 1225성탄절',
+};
+const HOLIDAY_MAP = new Map(Object.entries(HOLIDAYS).flatMap(([y, s]) => [...s.matchAll(/(\d\d)(\d\d)(\D+)/g)].map((m) => [`${y}-${m[1]}-${m[2]}`, m[3].trim()])));
+const holiday = (d) => HOLIDAY_MAP.get(d) || '';
+/** 날짜 글자색: 공휴일은 일요일과 같은 빨강 */
+const dayCls = (d) => (holiday(d) ? 'd0' : 'd' + dow(d));
 const dayLabel = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${WEEK[dow(d)]})`;
 const monthLabel = (ym) => `${+ym.slice(0, 4)}년 ${+ym.slice(5)}월`;
 
@@ -1206,7 +1225,7 @@ async function copyText(text) {
   t.remove(); return ok;
 }
 function printDoc(content, landscape) {
-  if (phonePrint()) { openPhonePrint(content, landscape); return; }
+  if (phonePrint()) { openPreview(content, landscape); return; }
   fill('print-root', content);
   $('print-page').textContent = `@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:10mm}`;
   window.print();
@@ -1415,8 +1434,8 @@ function viewCalendar() {
 }
 function calCell(i) {
   const extra = [i.conflicts.length ? '휴무 충돌' : '', i.shortage && i.assigned ? `${i.shortage}명 부족` : ''].filter(Boolean);
-  return html`<button type="button" class="cell s-${i.status} ${i.date === today ? 'today' : ''} ${i.ot ? 'has-ot' : ''}" data-act="open-day" data-date="${i.date}" data-key="cal-${i.date}" aria-label="${dayLabel(i.date)} ${STATUS[i.status].label}${i.exists ? `, 필요 ${fmt(i.need)}명, 배정 ${i.assigned}명, 부족 ${i.shortage}명` : ''}${i.ot ? `, 잔업 ${i.ot}명` : ''}">
-<span class="cell-top"><b class="d${dow(i.date)}">${+i.date.slice(8)}</b>${i.exists && html`<em class="st ${STATUS[i.status].cls}">${STATUS[i.status].label}</em>`}</span>
+  return html`<button type="button" class="cell s-${i.status} ${i.date === today ? 'today' : ''} ${i.ot ? 'has-ot' : ''}" data-act="open-day" data-date="${i.date}" data-key="cal-${i.date}" aria-label="${dayLabel(i.date)} ${holiday(i.date) ? holiday(i.date) + ' ' : ''}${STATUS[i.status].label}${i.exists ? `, 필요 ${fmt(i.need)}명, 배정 ${i.assigned}명, 부족 ${i.shortage}명` : ''}${i.ot ? `, 잔업 ${i.ot}명` : ''}">
+<span class="cell-top"><b class="${dayCls(i.date)}">${+i.date.slice(8)}</b>${holiday(i.date) && html`<i class="hol">${holiday(i.date)}</i>`}${i.exists && html`<em class="st ${STATUS[i.status].cls}">${STATUS[i.status].label}</em>`}</span>
 ${i.exists && html`<span class="v"><small>총물량</small>${fmt(i.volume)}</span><span class="v"><small>슈트물량</small>${fmt(i.chute)}</span><span class="v staff"><small>필요</small>${fmt(i.need)}<small class="sp">배정</small>${i.assigned}</span>${i.shortage > 0 && html`<span class="v bad"><small>부족</small>${i.shortage}명</span>`}${i.conflicts.length > 0 && html`<span class="v warn"><small>휴무 충돌</small>${i.conflicts.length}명</span>`}${i.ot > 0 && html`<span class="cell-ot" title="합계 ${durText(i.otMin)}">잔업 ${i.ot}명</span>`}`}
 ${!i.exists && html`<span class="add">${icon('plus')}</span>`}</button>`;
 }
@@ -1426,7 +1445,7 @@ function viewAssign() {
   const s = monthSummary(state, ui.month, today), rows = s.infos.filter((i) => matchAssign(i, ui.assignFilter));
   return html`<div class="toolbar">${seg('assign-filter', ASSIGN_FILTERS.map(([v, l]) => [v, `${l} ${s.infos.filter((i) => matchAssign(i, v)).length}`]), ui.assignFilter, '상태 필터')}<div class="row"><button type="button" class="btn" data-act="csv-month">${icon('out')}CSV</button></div></div>
 <div class="table-wrap" data-scroll="assign"><table class="cards"><thead><tr><th>날짜</th><th>상태</th><th class="n">총물량</th><th class="n">슈트물량</th><th class="n">필요</th><th class="n">배정</th><th class="n">부족</th>${TYPES.map((t) => html`<th class="n">${t.short}</th>`)}<th>방식</th><th>배정 명단</th><th><span class="sr">작업</span></th></tr></thead><tbody>
-${rows.map((i) => html`<tr class="${i.date === today ? 'is-today' : ''}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${i.date}" data-key="as-${i.date}">${dayLabel(i.date)}</button></td><td data-l="상태">${statusTag(i)}</td><td class="n" data-l="총물량">${fmt(i.volume)}</td><td class="n" data-l="슈트물량">${fmt(i.chute)}</td><td class="n" data-l="필요">${fmt(i.need)}</td><td class="n" data-l="배정">${i.exists ? i.assigned : '—'}</td><td class="n ${i.shortage ? 'bad' : ''}" data-l="부족">${i.exists ? i.shortage : '—'}</td>${TYPES.map((t) => html`<td class="n" data-l="${t.short}">${i.exists ? i.counts[t.id] || 0 : '—'}</td>`)}<td data-l="방식">${i.assigned > 0 ? (i.mode === 'manual' ? '수동' : '자동') : '—'}</td><td class="clip wide" data-l="명단" title="${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') : ''}">${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') || '—' : '—'}${i.ot > 0 && html` <span class="tag ot">잔업 ${i.ot}명 · ${durText(i.otMin)}</span>`}</td>
+${rows.map((i) => html`<tr class="${i.date === today ? 'is-today' : ''}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${i.date}" data-key="as-${i.date}">${dayLabel(i.date)}</button>${holiday(i.date) && html` <span class="hol">${holiday(i.date)}</span>`}</td><td data-l="상태">${statusTag(i)}</td><td class="n" data-l="총물량">${fmt(i.volume)}</td><td class="n" data-l="슈트물량">${fmt(i.chute)}</td><td class="n" data-l="필요">${fmt(i.need)}</td><td class="n" data-l="배정">${i.exists ? i.assigned : '—'}</td><td class="n ${i.shortage ? 'bad' : ''}" data-l="부족">${i.exists ? i.shortage : '—'}</td>${TYPES.map((t) => html`<td class="n" data-l="${t.short}">${i.exists ? i.counts[t.id] || 0 : '—'}</td>`)}<td data-l="방식">${i.assigned > 0 ? (i.mode === 'manual' ? '수동' : '자동') : '—'}</td><td class="clip wide" data-l="명단" title="${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') : ''}">${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') || '—' : '—'}${i.ot > 0 && html` <span class="tag ot">잔업 ${i.ot}명 · ${durText(i.otMin)}</span>`}</td>
 <td class="ops">${i.assigned > 0 && i.date <= today && attButton(i.date, state.days[i.date], 'as-att-' + i.date, 'small')}${i.assigned > 0 && html`<button type="button" class="btn small" data-act="notice-open" data-date="${i.date}">안내문</button>`}${i.exists && html`<button type="button" class="icon-btn" data-act="day-delete" data-date="${i.date}" aria-label="${dayLabel(i.date)} 일정 삭제">${icon('trash')}</button>`}</td></tr>`)}</tbody></table>${!rows.length && emptyMsg('해당하는 날짜가 없습니다.')}</div>`;
 }
 on('assign-filter', (el) => { ui.assignFilter = el.dataset.v; render(); });
@@ -1489,7 +1508,7 @@ on('day-step', (el) => moveDay(addDays(dayDraft.date, +el.dataset.n)));
 
 function drawDay() {
   const x = dayDraft;
-  fill('day-title', html`<span class="day-nav"><button type="button" class="icon-btn" data-act="day-step" data-n="-1" data-key="ds-prev" aria-label="이전 날짜">${icon('left')}</button><span>${+x.date.slice(0, 4)}년 ${dayLabel(x.date)}${x.date === today && html` <em class="tag ok">오늘</em>`}</span><button type="button" class="icon-btn" data-act="day-step" data-n="1" data-key="ds-next" aria-label="다음 날짜">${icon('right')}</button></span>`);
+  fill('day-title', html`<span class="day-nav"><button type="button" class="icon-btn" data-act="day-step" data-n="-1" data-key="ds-prev" aria-label="이전 날짜">${icon('left')}</button><span>${+x.date.slice(0, 4)}년 ${dayLabel(x.date)}${holiday(x.date) && html` <em class="hol">${holiday(x.date)}</em>`}${x.date === today && html` <em class="tag ok">오늘</em>`}</span><button type="button" class="icon-btn" data-act="day-step" data-n="1" data-key="ds-next" aria-label="다음 날짜">${icon('right')}</button></span>`);
   fill('day-body', html`<div class="tabs" role="tablist" data-arrows="tab" aria-label="일일 근무">
 ${[['edit', '배정'], ['list', '배정 명단']].map(([v, l]) => html`<button type="button" role="tab" id="day-tab-${v}" data-act="day-tab" data-v="${v}" aria-controls="day-${v}">${l}</button>`)}</div>
 <section id="day-edit" role="tabpanel" aria-labelledby="day-tab-edit">
@@ -1896,7 +1915,7 @@ ${d.pid && html`<label class="inline">적용 시작일 <input type="date" id="of
 <div class="dp"><div class="dp-h"><button type="button" class="icon-btn" data-act="off-month" data-d="${key}" data-n="-1" data-key="om-${key}-p" aria-label="이전 달">${icon('left')}</button><b>${monthLabel(d.month)}</b><button type="button" class="icon-btn" data-act="off-month" data-d="${key}" data-n="1" data-key="om-${key}-n" aria-label="다음 달">${icon('right')}</button></div>
 <div class="dp-grid">${[...WEEK].map((w) => html`<span>${w}</span>`)}${Array.from({ length: dow(dates[0]) }, () => html`<i></i>`)}${dates.map((k) => {
     const one = d.offDates.includes(k), wk = draftWeekly(d, k), work = wk && d.workDates.includes(k), cls = one ? 'one' : work ? 'work' : wk ? 'wk' : '';
-    return html`<button type="button" class="${cls} ${k === today ? 'now' : ''}" data-act="off-date" data-d="${key}" data-date="${k}" data-key="od-${key}-${k}" aria-pressed="${String(one || (wk && !work))}" aria-label="${dayLabel(k)} ${one ? '개별휴무' : work ? '고정휴무 취소(출근)' : wk ? '고정휴무' : ''}${assigned.has(k) ? ' 배정됨' : ''}">${+k.slice(8)}${assigned.has(k) && html`<u></u>`}</button>`;
+    return html`<button type="button" class="${cls} ${holiday(k) ? 'd0' : ''} ${k === today ? 'now' : ''}" title="${holiday(k)}" data-act="off-date" data-d="${key}" data-date="${k}" data-key="od-${key}-${k}" aria-pressed="${String(one || (wk && !work))}" aria-label="${dayLabel(k)} ${holiday(k) ? holiday(k) + ' ' : ''}${one ? '개별휴무' : work ? '고정휴무 취소(출근)' : wk ? '고정휴무' : ''}${assigned.has(k) ? ' 배정됨' : ''}">${+k.slice(8)}${assigned.has(k) && html`<u></u>`}</button>`;
   })}</div>
 <div class="legend"><span class="k one">개별휴무</span><span class="k wk">고정휴무</span><span class="k work">고정휴무 취소</span><span class="k dot">이미 배정됨</span></div>
 <div class="range"><input type="date" aria-label="기간 시작" id="rs-${key}" data-change="off-rs" data-d="${key}" value="${d.rs}"><span>~</span><input type="date" aria-label="기간 끝" id="re-${key}" data-change="off-re" data-d="${key}" value="${d.re}"><button type="button" class="btn small" data-act="off-range" data-d="${key}">기간 추가</button></div></div>
@@ -2197,7 +2216,7 @@ on('offw-save', async () => {
 function offByDate() {
   const dates = monthDates(ui.month), sel = ui.off.date && ui.off.date.startsWith(ui.month) ? ui.off.date : today.startsWith(ui.month) ? today : dates[0]; ui.off.date = sel;
   const off = offPeople(state, sel), inIds = new Set((state.days[sel]?.roster || []).map((e) => e.id));
-  return html`<div class="split wide"><section class="panel"><div class="dp big"><div class="dp-grid">${[...WEEK].map((w) => html`<span>${w}</span>`)}${Array.from({ length: dow(dates[0]) }, () => html`<i></i>`)}${dates.map((k) => { const n = offPeople(state, k).length, c = conflictEntries(state, k).length; return html`<button type="button" class="${k === sel ? 'sel' : ''} ${k === today ? 'now' : ''}" data-act="off-day" data-date="${k}" data-key="ofd-${k}" aria-label="${dayLabel(k)} 휴무 ${n}명${c ? ' 충돌 ' + c + '명' : ''}">${+k.slice(8)}<small class="${c ? 'warn' : ''}">${n ? n + '명' : ''}</small></button>`; })}</div></div></section>
+  return html`<div class="split wide"><section class="panel"><div class="dp big"><div class="dp-grid">${[...WEEK].map((w) => html`<span>${w}</span>`)}${Array.from({ length: dow(dates[0]) }, () => html`<i></i>`)}${dates.map((k) => { const n = offPeople(state, k).length, c = conflictEntries(state, k).length; return html`<button type="button" class="${k === sel ? 'sel' : ''} ${holiday(k) ? 'd0' : ''} ${k === today ? 'now' : ''}" title="${holiday(k)}" data-act="off-day" data-date="${k}" data-key="ofd-${k}" aria-label="${dayLabel(k)} ${holiday(k) ? holiday(k) + ' ' : ''}휴무 ${n}명${c ? ' 충돌 ' + c + '명' : ''}">${+k.slice(8)}<small class="${c ? 'warn' : ''}">${n ? n + '명' : ''}</small></button>`; })}</div></div></section>
 <section class="panel"><div class="panel-head"><h2>${dayLabel(sel)} 휴무 ${off.length}명</h2><button type="button" class="btn small" data-act="open-day" data-date="${sel}">배정 열기</button></div>
 ${off.length ? html`<table class="plain"><tbody>${off.map((p) => html`<tr><td><b>${p.name}</b></td><td>${typeTag(p.type)}</td><td>${OFF_LABEL[offKind(p, sel)]}</td><td>${inIds.has(p.id) && html`<span class="tag warn">배정됨</span>`}</td><td class="ops"><button type="button" class="btn small" data-act="off-cancel" data-id="${p.id}">이 날 휴무 취소</button></td></tr>`)}</tbody></table>` : html`<p class="muted pad">휴무자가 없습니다.</p>`}
 <div class="row add-off"><select id="off-add" aria-label="휴무로 추가할 직원"><option value="">직원 선택</option>${activePeople(state).filter((p) => !offKind(p, sel)).map((p) => html`<option value="${p.id}">${p.name} (${typeInfo(p.type).short})${p.birth ? ' ' + p.birth.slice(0, 4) : ''}</option>`)}</select><button type="button" class="btn" data-act="off-add">개별휴무 추가</button></div></section></div>`;
@@ -2208,7 +2227,7 @@ on('off-add', () => { const id = $('off-add').value, k = ui.off.date; if (!id) {
 const dropOffDraft = (id) => { if (ui.offDrafts.page && ui.offDrafts.page.pid === id) { delete ui.offDrafts.page; ui.off.pid = null; } };
 function offByMonth() {
   const dates = monthDates(ui.month);
-  return html`<div class="table-wrap matrix" data-scroll="offm"><table><thead><tr><th class="stick">이름</th>${dates.map((k) => html`<th class="d${dow(k)}">${+k.slice(8)}<small>${WEEK[dow(k)]}</small></th>`)}<th class="n">합계</th></tr></thead><tbody>${activePeople(state).map((p) => { const ks = dates.map((k) => offKind(p, k)), worked = new Set(assignedDates(state, p.id, dates[0])); return html`<tr><td class="stick"><button type="button" class="link" data-act="off-person" data-id="${p.id}">${p.name}</button></td>${ks.map((o, i) => html`<td class="${o ? 'o-' + o : ''} ${o && worked.has(dates[i]) ? 'o-conf' : ''}" title="${dayLabel(dates[i])} ${o ? OFF_LABEL[o] : ''}">${o ? (worked.has(dates[i]) ? '충돌' : '휴') : ''}</td>`)}<td class="n"><b>${ks.filter(Boolean).length}</b></td></tr>`; })}</tbody></table></div>`;
+  return html`<div class="table-wrap matrix" data-scroll="offm"><table><thead><tr><th class="stick">이름</th>${dates.map((k) => html`<th class="${dayCls(k)}" title="${holiday(k)}">${+k.slice(8)}<small>${WEEK[dow(k)]}</small></th>`)}<th class="n">합계</th></tr></thead><tbody>${activePeople(state).map((p) => { const ks = dates.map((k) => offKind(p, k)), worked = new Set(assignedDates(state, p.id, dates[0])); return html`<tr><td class="stick"><button type="button" class="link" data-act="off-person" data-id="${p.id}">${p.name}</button></td>${ks.map((o, i) => html`<td class="${o ? 'o-' + o : ''} ${o && worked.has(dates[i]) ? 'o-conf' : ''}" title="${dayLabel(dates[i])} ${o ? OFF_LABEL[o] : ''}">${o ? (worked.has(dates[i]) ? '충돌' : '휴') : ''}</td>`)}<td class="n"><b>${ks.filter(Boolean).length}</b></td></tr>`; })}</tbody></table></div>`;
 }
 
 /* ============================================================
@@ -2285,7 +2304,7 @@ function viewCheckin() {
   const t = state.days[today], n = t ? t.roster.length : 0, done = hasAtt(t), late = done ? attCount(t, 'late') : 0, gone = done ? attCount(t, 'absent') : 0, ot = done ? t.roster.filter((e) => e.ot).length : 0;
   const days = Object.keys(state.days).filter((k) => k.startsWith(ui.month) && k <= today && state.days[k].roster.length).sort().reverse(), miss = days.filter((k) => k < today && !hasAtt(state.days[k]));
   const num = (v, cls, unit = '명') => (v ? html`<span class="${cls}">${v}${unit}</span>` : '—');
-  return html`<section class="panel ci-today" id="ci-today"><div class="ci-head"><div><small>오늘</small><h2>${dayLabel(today)}</h2></div><span class="tag ${done ? 'ok' : n ? 'warn' : 'muted'}">${done ? '체크 완료' : n ? '체크 전' : '배정 없음'}</span></div>
+  return html`<section class="panel ci-today" id="ci-today"><div class="ci-head"><div><small>오늘</small><h2>${dayLabel(today)}${holiday(today) && html` <span class="hol">${holiday(today)}</span>`}</h2></div><span class="tag ${done ? 'ok' : n ? 'warn' : 'muted'}">${done ? '체크 완료' : n ? '체크 전' : '배정 없음'}</span></div>
 ${n ? html`${done ? html`<dl class="mini strip"><div><dt>출근</dt><dd>${n - late - gone}명</dd></div><div><dt>지각</dt><dd class="${late ? 'warn' : ''}">${late}명</dd></div><div class="${gone ? 'bad' : ''}"><dt>결근</dt><dd>${gone}명</dd></div><div><dt>잔업</dt><dd class="${ot ? 'ot-text' : ''}">${ot}명</dd></div></dl>` : html`<p class="ci-names">${n}명 배정 · ${t.roster.map((e) => e.name).join(', ')}</p>`}<div class="row end"><button type="button" class="btn" data-act="open-day" data-date="${today}" data-key="ci-day">배정 명단 보기</button>${attButton(today, t, 'ci-att', done ? '' : 'primary')}</div>`
     : html`<p class="muted">오늘 배정된 사람이 없습니다. 배정을 먼저 하면 여기서 출근 체크를 할 수 있습니다.</p><div class="row end"><button type="button" class="btn primary" data-act="open-day" data-date="${today}" data-tab="edit" data-key="ci-day">오늘 배정하기</button></div>`}</section>
 ${miss.length > 0 && html`<div class="hint warn sheet-un" id="ci-miss"><span><b>출근 체크 안 한 날 ${miss.length}일</b> 날짜를 누르면 바로 체크합니다.</span><div class="chips">${[...miss].reverse().map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="ci-un-${k}">${+k.slice(8)}일</button>`)}</div></div>`}
@@ -2564,24 +2583,27 @@ function pagesToPdf(pages, landscape) {
   return new Blob(parts, { type: 'application/pdf' });
 }
 let printJob = null;
-function openPhonePrint(content, landscape) {
+/** slip: 개인 내역서일 때 { key, at, n, name }. PC에서도 이 창으로 열고 사람을 넘겨 볼 수 있다 */
+function openPreview(content, landscape, slip = null) {
   let pages; try { pages = renderPages(content, landscape); } catch (e) { console.error(e); toast('인쇄 화면을 만들지 못했습니다', 'bad'); return; }
   const t = document.createElement('div'); t.innerHTML = out(content); const h2 = t.querySelector('h2'), name = `${t.querySelector('h1').textContent}${/일일/.test(t.textContent.slice(0, 60)) && h2 ? ' ' + h2.textContent : ''}`.replace(/[\\/:*?"<>|]/g, ' ').trim();
   const pdf = [new File([pagesToPdf(pages, landscape)], `${name}.pdf`, { type: 'application/pdf' })];
   const img = pages.map((p, n) => new File([jpgBytes(p.img)], `${name}${pages.length > 1 ? ` ${n + 1}쪽` : ''}.jpg`, { type: 'image/jpeg' }));
-  printJob = { pages, name, kind: 'pdf', files: { pdf, img } };
-  openModal({ id: 'print', title: '인쇄 미리보기', size: 'wide', body: '', foot: '', onClose: () => { printJob = null; } });
+  const again = slip && printJob && printJob.slip; printJob = { pages, name, kind: again ? printJob.kind : slip ? 'img' : 'pdf', files: { pdf, img }, slip, content, landscape };
+  if (again) { drawPhonePrint(); $('print-body').scrollTop = 0; return; }
+  openModal({ id: 'print', title: slip ? '개인 내역서' : '인쇄 미리보기', size: 'wide', body: '', foot: '', onClose: () => { printJob = null; } });
   drawPhonePrint();
 }
 const canShareFiles = (files) => { try { return Boolean(navigator.canShare && navigator.canShare({ files })); } catch { return false; } };
 function drawPhonePrint() {
-  const { pages, name, kind, files } = printJob, image = kind === 'img', share = canShareFiles(files[kind]);
-  const how = image
+  const { pages, name, kind, files, slip } = printJob, pc = !phonePrint(), image = kind === 'img', share = canShareFiles(files[kind]);
+  const how = pc ? html`<b>인쇄</b>를 누르면 프린터로 바로 뽑고, <b>${image ? '이미지' : 'PDF'} 저장</b>을 누르면 파일로 받아 카카오톡 등으로 보낼 수 있습니다.` : image
     ? (share ? html`<b>공유·사진 저장</b>을 누르고 목록에서 <b>이미지 저장</b>을 고르면 사진 앱에 들어갑니다. 카카오톡으로 바로 보낼 수도 있습니다.` : html`<b>이미지 저장</b>을 누르면 쪽마다 한 장씩 저장됩니다.`)
     : (share ? html`<b>인쇄·공유</b>를 누른 뒤 목록에서 <b>프린트</b>를 고르세요. 카카오톡으로 보내거나 파일에 저장할 수도 있습니다.` : html`<b>PDF 저장</b>을 누른 뒤 저장한 파일을 열어 인쇄하세요.`);
-  fill('print-body', html`<div class="print-kind">${seg('print-kind', [['pdf', 'PDF'], ['img', `이미지 ${pages.length}장`]], kind, '파일 형식')}</div><p class="help">${how}</p><div class="print-pages">${pages.map((p, i) => html`<figure><img src="${image ? p.img : p.src}" alt="${name} ${i + 1}쪽"><figcaption>${i + 1} / ${pages.length}쪽</figcaption></figure>`)}</div>`);
-  fill('print-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span><button type="button" class="btn ${share ? '' : 'primary'}" data-act="print-save" data-key="print-save">${image ? '이미지 저장' : 'PDF 저장'}</button>${share && html`<button type="button" class="btn primary" data-act="print-share" data-key="print-share">${icon(image ? 'out' : 'print')}${image ? '공유·사진 저장' : '인쇄·공유'}</button>`}`);
+  fill('print-body', html`${slip && html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="slip-step" data-n="-1" data-key="slip-prev" aria-label="이전 사람" ${slip.at ? '' : new Safe('disabled')}>${icon('left')}</button><span class="slip-who"><b>${slip.name}</b> <span class="muted">${slip.at + 1} / ${slip.n}명</span></span><button type="button" class="icon-btn" data-act="slip-step" data-n="1" data-key="slip-next" aria-label="다음 사람" ${slip.at < slip.n - 1 ? '' : new Safe('disabled')}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="slip-att" data-change="slip-att" ${sheet.att ? new Safe('checked') : ''}>지각·결근 포함</label></div>${slip.noTime.length > 0 && html`<div class="hint info sheet-un" id="slip-time"><span><b>출퇴근 시각이 없는 날 ${slip.noTime.length}일</b> 날짜를 눌러 시각을 넣으면 내역서에 나옵니다.</span><div class="chips">${slip.noTime.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sl-t-${k}">${+k.slice(8)}일</button>`)}</div></div>`}`}<div class="print-kind">${seg('print-kind', [['pdf', 'PDF'], ['img', `이미지 ${pages.length}장`]], kind, '파일 형식')}</div><p class="help">${how}</p><div class="print-pages">${pages.map((p, i) => html`<figure><img src="${image ? p.img : p.src}" alt="${name} ${i + 1}쪽"><figcaption>${i + 1} / ${pages.length}쪽</figcaption></figure>`)}</div>`);
+  fill('print-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${pc && html`<button type="button" class="btn" data-act="print-now" data-key="print-now">${icon('print')}인쇄</button>`}<button type="button" class="btn ${share ? '' : 'primary'}" data-act="print-save" data-key="print-save">${image ? '이미지 저장' : 'PDF 저장'}</button>${share && html`<button type="button" class="btn primary" data-act="print-share" data-key="print-share">${icon(image || pc ? 'out' : 'print')}${pc ? '공유' : image ? '공유·사진 저장' : '인쇄·공유'}</button>`}`);
 }
+on('print-now', () => printDoc(printJob.content, printJob.landscape));
 on('print-kind', (el) => { printJob.kind = el.dataset.v; drawPhonePrint(); });
 on('print-save', async () => {
   const list = printJob.files[printJob.kind];
@@ -2673,10 +2695,10 @@ function drawSheet() {
   fill('sheet-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="sheet-step" data-n="-1" data-key="sh-prev" aria-label="이전 달">${icon('left')}</button><b id="sheet-month">${monthLabel(sheet.ym)}</b><button type="button" class="icon-btn" data-act="sheet-step" data-n="1" data-key="sh-next" aria-label="다음 달" ${sheet.ym >= today.slice(0, 7) ? new Safe('disabled') : ''}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="sheet-att" data-change="sheet-att" ${a ? new Safe('checked') : ''}>지각·결근 포함</label></div>
 <p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다. 퇴근 시각을 넣지 않은 날은 잔업이 없는 것으로 계산합니다.` : '이 달은 아직 시작하지 않았습니다.'}</p>
 ${r.unchecked.length > 0 && html`<div class="hint warn sheet-un"><span><b>출근 체크 안 한 날 ${r.unchecked.length}일</b> 배정된 사람 모두 출근으로 계산했습니다. 날짜를 눌러 확인하세요.</span><div class="chips">${r.unchecked.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sh-un-${k}">${+k.slice(8)}일</button>`)}</div></div>`}
-${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th><th class="n">잔업</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td><td class="n ot-text" data-l="잔업">${x.ot ? `${x.ot}일 · ${durText(x.otMin)}` : '—'}</td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td><td class="n ot-text" data-l="잔업">${sum('otMin') ? durText(sum('otMin')) : '—'}</td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
+${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th><th class="n">잔업</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th><th></th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td><td class="n ot-text" data-l="잔업">${x.ot ? `${x.ot}일 · ${durText(x.otMin)}` : '—'}</td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td><td class="act"><button type="button" class="btn small" data-act="slip-open" data-id="${x.key}" data-key="slip-${x.key}" aria-label="${x.name} 개인 내역서">내역서</button></td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td><td class="n ot-text" data-l="잔업">${sum('otMin') ? durText(sum('otMin')) : '—'}</td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td><td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
   fill('sheet-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${r.rows.length > 0 && html`<button type="button" class="btn" data-act="sheet-copy" data-key="sheet-copy">${icon('copy')}글로 복사</button><button type="button" class="btn" data-act="sheet-csv" data-key="sheet-csv">${icon('out')}엑셀(CSV)</button><button type="button" class="btn primary" data-act="sheet-print" data-key="sheet-print">${icon('print')}인쇄</button>`}`);
 }
-const refreshSheet = () => { if (sheet && modals.some((m) => m.id === 'sheet')) drawSheet(); };
+const refreshSheet = () => { if (sheet && modals.some((m) => m.id === 'sheet')) { drawSheet(); if (printJob && printJob.slip) openSlip(printJob.slip.key); } };
 const sheetDates = (x) => Object.keys(x.marks).filter((k) => x.marks[k] !== 'absent').map((k) => +k.slice(8)).join(', ') || '없음';
 const sheetNow = () => monthSheet(state, sheet.ym, today);
 const sheetTitle = (r) => `${state.settings.centerName} ${monthLabel(sheet.ym)} 근무 집계표`;
@@ -2697,6 +2719,27 @@ on('sheet-print', () => {
   const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, short = (m) => ({ 결근: '결', 지각: '지' }[markText(m)] || (markText(m) ? '●' : ''));
   printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근 · +숫자는 잔업 시간${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th><th class="ct">잔업<br>시간</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${short(x.marks[k])}${x.ots[k] > 0 && html`<br><b>+${durHours(x.ots[k])}</b>`}</td>`)}<td class="c"><b>${x.work}</b></td><td class="c">${x.otMin ? durHours(x.otMin) : ''}</td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
 });
+
+/* ---------- 개인 내역서: 한 사람의 한 달을 달력 한 장으로 (다른 직원 정보·전화번호·경고·금액은 넣지 않는다) ---------- */
+function slipDoc(r, x) {
+  const a = sheet.att, first = sheet.ym + '-01', cells = [...Array(dow(first)).fill(null), ...monthDates(sheet.ym)]; while (cells.length % 7) cells.push(null);
+  const weeks = []; for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
+  const un = r.unchecked.filter((k) => x.marks[k]).length;
+  const cell = (k) => {
+    if (!k) return html`<td></td>`; const m = markText(x.marks[k]), e = m && m !== '결근' && slipEntry(k, x.key);
+    return html`<td>${holiday(k) ? html`<span class="hol">${+k.slice(8)} ${holiday(k)}</span>` : +k.slice(8)}${m && html`<br><b class="${m === '결근' ? 'bad' : m === '지각' ? 'warn' : ''}">${m === 'O' ? '출근' : m}</b>`}${e && (e.in || e.out) && html`<br>${e.in || ''}~${e.out || ''}`}${x.ots[k] > 0 && html`<br><b>잔업 ${durText(x.ots[k])}</b>`}</td>`;
+  };
+  return html`<div class="pr pr-slip"><h1>${x.name} 님 ${monthLabel(sheet.ym)} 근무 내역</h1><p>${state.settings.centerName} · ${typeInfo(x.type).label} · ${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지 기준</p><table class="pr-sum"><tbody><tr><th>출근</th><th>잔업한 날</th><th>잔업 시간</th>${a && html`<th>지각</th><th>결근</th>`}</tr><tr><td><b>${x.work}일</b></td><td>${x.ot}일</td><td>${x.otMin ? durText(x.otMin) : '없음'}</td>${a && html`<td>${x.late}회</td><td>${x.absent}회</td>`}</tr></tbody></table><h2>날짜별 내역</h2><table class="pr-cal"><tbody><tr>${[...WEEK].map((w) => html`<th>${w}</th>`)}</tr>${weeks.map((w) => html`<tr>${w.map(cell)}</tr>`)}</tbody></table><p>${a ? '지각한 날은 출근 일수에 포함됩니다. ' : ''}${un ? `출근 체크를 하지 않은 ${un}일은 출근으로 계산했습니다.` : ''}</p></div>`;
+}
+const slipEntry = (k, key) => state.days[k].roster.find((y) => (y.id || 'name:' + y.name) === key);
+/** 내역서 미리보기. step을 주면 집계표 순서대로 앞뒤 사람으로 넘긴다 */
+function openSlip(key, step = 0) {
+  const r = sheetNow(), i = r.rows.findIndex((x) => x.key === key) + step, x = r.rows[i]; if (!x) return;
+  openPreview(slipDoc(r, x), false, { key: x.key, at: i, n: r.rows.length, name: x.name, noTime: Object.keys(x.marks).filter((k) => { const e = slipEntry(k, x.key); return x.marks[k] !== 'absent' && !(e.in && e.out); }).sort() });
+}
+on('slip-open', (el) => openSlip(el.dataset.id));
+on('slip-step', (el) => openSlip(printJob.slip.key, +el.dataset.n));
+onInput('slip-att', (el) => { sheet.att = el.checked; drawSheet(); openSlip(printJob.slip.key); });
 
 /* ============================================================
  * 바로 전화·문자: date를 주면 대타 문구, 안 주면 직원 문구를 쓴다
@@ -3106,7 +3149,7 @@ const GUIDES = {
     ['#view .hint.info', '실제 비율과 설정 비율', '둘이 다르면 지난 명단이 그대로 있거나, 거의 모두 나와야 하는 물량일 수 있습니다.'],
     ['#stats-table .meter', '이 달 근무', '오늘까지 일한 날입니다. 월급 집계와 같은 숫자입니다. 결근은 빠지고, 앞으로 나올 날은 예정으로 따로 보입니다.'],
     ['#stats-table .date-btn', '근무 날짜', '숫자를 누르면 그 날짜가 열립니다.'],
-    ['[data-key="sheet-open"]', '월말 집계표', '급여 담당에게 넘길 출근·지각·결근 일수를 한 장으로 만듭니다.'],
+    ['[data-key="sheet-open"]', '월말 집계표', '급여 담당에게 넘길 출근·지각·결근 일수를 한 장으로 만듭니다. 이름 옆 내역서로 한 사람 것만 보낼 수도 있습니다.'],
     ['[data-key="pay-open"]', '월급 집계', '하루 수당을 한 번 정해 두면 근무일수와 잔업, 세금까지 계산해 줍니다.'],
     ['[data-key="ps-open"]', '개인별 안내문', '직원마다 근무일을 적은 글을 만들어 한 명씩 복사합니다.'],
   ],
@@ -3318,7 +3361,7 @@ function viewBatch() {
   return html`<div class="toolbar">${seg('batch-tab', [['table', '표로 입력'], ['text', '텍스트 붙여넣기']], b.tab, '입력 방식')}${b.tab === 'table' && html`<label class="check"><input type="checkbox" id="batch-past" data-change="batch-past" ${b.past ? new Safe('checked') : ''}>지난 날짜의 저장된 명단도 재배정 대상에 포함</label><button type="button" class="btn" data-act="batch-suggest" data-key="batch-suggest">빈 필요 인원 추천으로 채우기</button>`}</div>
 ${b.tab === 'text' ? html`<section class="panel"><p class="help">한 줄에 <b>일자, 총물량, 슈트 원물량, 필요 인원</b> 순으로 입력하세요. 값이 없으면 <b>-</b>를 넣고, 쉼표로 구분할 때는 천 단위 쉼표 없이 입력합니다. 엑셀에서 복사한 4개 열은 그대로 붙여넣을 수 있습니다.</p><label class="sr" for="batch-text">일괄 입력 텍스트</label><textarea id="batch-text" data-in="batch-text" rows="14" spellcheck="false" placeholder="1, 5000, 1500, 15&#10;2, 6200, 1800, 18">${b.text ?? legacyText()}</textarea><div id="batch-text-msg" class="field-msg" role="alert"></div><div class="row end"><button type="button" class="btn primary" data-act="batch-parse">표에 넣고 확인하기</button></div></section>`
     : html`${ratioPanel()}<p class="help">엑셀에서 <b>총물량 · 슈트 원물량 · 필요 인원</b>을 복사해 시작할 칸에 붙여넣을 수 있습니다. 예상 배정은 이미 저장된 명단은 유지하고 나머지 날짜를 날짜순으로 배정했을 때의 결과입니다.</p>
-<div class="table-wrap grid-wrap" data-scroll="batch"><table class="grid batch"><thead><tr><th>날짜</th><th>요일</th><th>총물량</th><th>슈트 원물량</th><th class="n">슈트물량</th><th>필요 인원</th><th class="n">예상 배정</th><th class="n">부족</th></tr></thead><tbody>${b.rows.map((r, i) => html`<tr class="${r.date === today ? 'is-today' : ''}" data-row="${i}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${r.date}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</button></td><td class="d${dow(r.date)} wd">${WEEK[dow(r.date)]}</td>${BATCH_COLS.slice(0, 2).map((c) => batchCell(r, i, c))}<td class="n" data-l="슈트물량" data-o="chute"></td>${batchCell(r, i, 'need')}<td class="n" data-l="예상 배정" data-o="assigned"></td><td class="n" data-l="부족" data-o="short"></td></tr>`)}</tbody></table></div>
+<div class="table-wrap grid-wrap" data-scroll="batch"><table class="grid batch"><thead><tr><th>날짜</th><th>요일</th><th>총물량</th><th>슈트 원물량</th><th class="n">슈트물량</th><th>필요 인원</th><th class="n">예상 배정</th><th class="n">부족</th></tr></thead><tbody>${b.rows.map((r, i) => html`<tr class="${r.date === today ? 'is-today' : ''}" data-row="${i}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${r.date}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</button></td><td class="${dayCls(r.date)} wd">${WEEK[dow(r.date)]}${holiday(r.date) && html` <span class="hol">${holiday(r.date)}</span>`}</td>${BATCH_COLS.slice(0, 2).map((c) => batchCell(r, i, c))}<td class="n" data-l="슈트물량" data-o="chute"></td>${batchCell(r, i, 'need')}<td class="n" data-l="예상 배정" data-o="assigned"></td><td class="n" data-l="부족" data-o="short"></td></tr>`)}</tbody></table></div>
 <div class="toolbar sticky-foot"><p id="batch-msg" role="status"></p><div class="row"><button type="button" class="btn" data-act="batch-reset">입력 되돌리기</button><button type="button" class="btn" data-act="batch-save">물량·필요 인원만 저장</button><button type="button" class="btn primary" data-act="batch-assign">저장하고 자동 배정</button></div></div>`}`;
 }
 const BATCH_LABEL = { volume: '총물량', chuteRaw: '슈트 원물량', need: '필요 인원' };
@@ -3626,7 +3669,7 @@ function viewExport() {
   const ds = monthDates(ui.month).filter((k) => state.days[k]), item = (t, d, b) => html`<li><div><b>${t}</b><p>${d}</p></div><div class="row">${b}</div></li>`;
   const daySel = (id) => html`<select id="${id}" aria-label="날짜">${ds.map((k) => html`<option value="${k}" ${k === today ? new Safe('selected') : ''}>${dayLabel(k)}</option>`)}</select>`;
   return html`<section class="panel"><div class="panel-head"><h2>급여 자료</h2></div><ul class="exports">
-${item('월말 근무 집계표', '직원별 출근·지각·결근 일수와 잔업 시간, 근무 날짜를 인쇄하거나 엑셀 파일로 받습니다.', html`<button type="button" class="btn primary" data-act="sheet-open" data-key="sheet-open">집계표 열기</button>`)}
+${item('월말 근무 집계표', '직원별 출근·지각·결근 일수와 잔업 시간, 근무 날짜를 인쇄하거나 엑셀 파일로 받습니다. 직원마다 내역서를 PDF·이미지로 보낼 수도 있습니다.', html`<button type="button" class="btn primary" data-act="sheet-open" data-key="sheet-open">집계표 열기</button>`)}
 ${item('월급 집계', '근무일수와 잔업으로 월급을 계산하고 세금·보험을 뺀 실지급액을 보여 줍니다.', html`<button type="button" class="btn primary" data-act="pay-open" data-key="pay-open">월급 집계 열기</button>`)}</ul></section>
 <section class="panel"><div class="panel-head"><h2>CSV <small>엑셀에서 한글이 깨지지 않는 UTF-8 BOM 형식</small></h2></div><ul class="exports">
 ${item('월간 근무표', '물량, 필요·배정·부족 인원, 구분별 명단, 휴무·출근 불가', html`<button type="button" class="btn" data-act="csv-month">CSV 받기</button>`)}
@@ -3655,7 +3698,7 @@ on('csv-day', () => { const k = $('ex-csv').value, d = state.days[k]; download(`
 function monthPrint(ym, withNames, { off = false } = {}) {
   const s = monthSummary(state, ym, today), dates = monthDates(ym), cells = [...Array(dow(dates[0])).fill(null), ...s.infos]; while (cells.length % 7) cells.push(null);
   return html`<div class="pr"><h1>${state.settings.centerName} ${monthLabel(ym)} 근무표</h1><p>총물량 ${fmt(s.volume)} · 슈트물량 ${fmt(s.chute)} · 필요 ${fmt(s.need)}인일 · 배정 ${fmt(s.assigned)}인일 · 부족 ${fmt(s.shortage)}인일</p>
-<table class="pr-cal"><thead><tr>${[...WEEK].map((w) => html`<th>${w}</th>`)}</tr></thead><tbody>${Array.from({ length: cells.length / 7 }, (_, r) => html`<tr>${cells.slice(r * 7, r * 7 + 7).map((i) => html`<td>${i && html`<b>${+i.date.slice(8)}</b>${i.exists && html`<div>총 ${fmt(i.volume)}</div><div>슈트물량 ${fmt(i.chute)}</div><div>필요 ${fmt(i.need)} / 배정 ${i.assigned}</div>${i.shortage > 0 && html`<div class="bad">부족 ${i.shortage}명</div>`}${i.conflicts.length > 0 && html`<div class="warn">휴무 충돌</div>`}`}`}</td>`)}</tr>`)}</tbody></table>
+<table class="pr-cal"><thead><tr>${[...WEEK].map((w) => html`<th>${w}</th>`)}</tr></thead><tbody>${Array.from({ length: cells.length / 7 }, (_, r) => html`<tr>${cells.slice(r * 7, r * 7 + 7).map((i) => html`<td>${i && html`<b class="${holiday(i.date) ? 'hol' : ''}">${+i.date.slice(8)}${holiday(i.date) && ' ' + holiday(i.date)}</b>${i.exists && html`<div>총 ${fmt(i.volume)}</div><div>슈트물량 ${fmt(i.chute)}</div><div>필요 ${fmt(i.need)} / 배정 ${i.assigned}</div>${i.shortage > 0 && html`<div class="bad">부족 ${i.shortage}명</div>`}${i.conflicts.length > 0 && html`<div class="warn">휴무 충돌</div>`}`}`}</td>`)}</tr>`)}</tbody></table>
 ${withNames && html`<h2 class="pr-break">날짜별 배정 명단</h2><table class="pr-list"><thead><tr><th>날짜</th>${TYPES.map((t) => html`<th>${t.label}</th>`)}<th>필요/배정</th>${off && html`<th>휴무</th>`}</tr></thead><tbody>${s.infos.filter((i) => i.exists).map((i) => { const d = state.days[i.date]; return html`<tr><td>${dayLabel(i.date)}</td>${TYPES.map((t) => html`<td>${namesOf(d, t.id)}${t.id === 'car' && namesOf(d, 'none') && html` (구분 미기록: ${namesOf(d, 'none')})`}</td>`)}<td>${fmt(i.need)}/${i.assigned}</td>${off && html`<td>${offPeople(state, i.date).map((p) => p.name).join(', ')}</td>`}</tr>`; })}</tbody></table>`}</div>`;
 }
 function dayPrint(k) {
