@@ -135,6 +135,7 @@ button.save-state{border:0;background:none;padding:6px;cursor:pointer;font:inher
 #newbie .muted{margin-top:12px}.none-new{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0}.new-form .lab{display:grid;gap:5px;font-size:13px;color:var(--ink2)}
 .contracts input[type=date]{min-width:136px}.contract-alert td{padding:9px 6px}#ct-list{margin-top:10px}
 .ct-alert{display:grid;gap:9px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:var(--r)}.ct-alert .muted{margin:0}.ct-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ct-time input{width:150px;min-height:40px}
+.calls{display:inline-flex;gap:6px}.calls a.btn{text-decoration:none}.sheet-bar .row{align-items:center}.sheet-un{flex-wrap:wrap}@media(min-width:641px){table.sheet th,table.sheet td{padding:8px 12px;border-bottom:1px solid var(--line)}}.sheet .total td{background:var(--soft);font-weight:600}.warn-text{color:var(--warn)}
 /* 모달 */
 .overlay{position:fixed;inset:0;background:rgba(20,30,48,.42);z-index:100;display:grid;place-items:center;padding:20px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(18,30,52,.2)}.modal.wide{width:min(780px,100%);height:calc(100dvh - 40px);max-height:920px}.modal.small{width:min(500px,100%)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:16px}.modal-body{padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;flex:1}.modal-foot{display:flex;gap:8px;padding:11px 18px;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end;align-items:center}.ask-msg{white-space:pre-line;margin-bottom:8px}.day-nav{display:flex;align-items:center;gap:4px}
@@ -169,6 +170,8 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 /* 인쇄 */
 @media print{body{background:#fff}#root>*:not(#print-root){display:none!important}#print-root{display:block}.pr{font-size:10px;color:#000}.pr h1{font-size:16px;margin-bottom:2px}.pr h2{font-size:13px;margin:4px 0 6px}.pr p{margin-bottom:6px}.pr table{border-collapse:collapse;width:100%}.pr th,.pr td{border:1px solid #999;padding:3px 4px;vertical-align:top;color:#000;font-size:10px}.pr th{background:#f0f0f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.pr-cal{table-layout:fixed}.pr-cal td{height:23mm}.pr-cal th{text-align:center}.pr-cal .bad{color:#b00020;font-weight:700}.pr-cal .warn{color:#8a4b00;font-weight:700}.pr-break{break-before:page}.pr-list thead{display:table-header-group}.pr-list tr{break-inside:avoid}.pr-kv{margin-bottom:10px}.pr-list td:last-child{min-width:12mm}}
 @media(max-width:640px){table.contracts tr{grid-template-columns:minmax(0,1fr)}table.contracts td[data-l]::before{flex-basis:76px}.contracts input[type=date]{flex:1;min-width:0;width:100%;min-height:42px;-webkit-appearance:none;appearance:none}}
+@media print{.pr-sheet table{table-layout:fixed}.pr-sheet th,.pr-sheet td{padding:2px 1px;font-size:9px;overflow-wrap:anywhere}.pr-sheet th{text-align:center}.pr-sheet td:last-child{min-width:0}.pr-sheet .nm{width:20mm}.pr-sheet .tp{width:10mm}.pr-sheet .ct{width:9mm}.pr-sheet .c{text-align:center}}
+@media(max-width:640px){table.sheet .wide{grid-column:1/-1}.cand:has(.calls)::after{content:"";flex-basis:100%;order:1}.cand .calls{order:2}.cand:has(.calls)>.btn{order:3;margin-left:auto}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -444,6 +447,27 @@ function monthSummary(st, ym, today) {
 }
 
 /* ---------- 개인별 통계 ---------- */
+/** 월말 집계: 오늘까지 실제로 배정된 날만. 지각은 출근에 포함, 결근은 제외 */
+function monthSheet(st, ym, today) {
+  const dates = Object.keys(st.days).filter((k) => k.startsWith(ym) && k <= today && st.days[k].roster.length).sort(), rows = new Map(), last = monthDates(ym).filter((k) => k <= today).pop() || '';
+  for (const k of dates) for (const e of st.days[k].roster) {
+    const key = e.id || 'name:' + e.name, p = e.id && personOf(st, e.id);
+    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, work: 0, late: 0, absent: 0, marks: {} });
+    const r = rows.get(key); if (r.marks[k]) continue;
+    r.marks[k] = e.att || 'ok'; if (e.att === 'absent') r.absent++; else { r.work++; if (e.att === 'late') r.late++; }
+  }
+  const at = (t) => { const i = TYPE_IDS.indexOf(t); return i < 0 ? 9 : i; };
+  return { ym, dates, until: last, unchecked: dates.filter((k) => !hasAtt(st.days[k])), rows: [...rows.values()].sort((a, b) => at(a.type) - at(b.type) || a.name.localeCompare(b.name, 'ko')) };
+}
+/** 필요 인원 추천: 물량이 ±25% 안인 지난 날 중 가까운 7일의 1인당 물량(중앙값)으로 계산 */
+function suggestNeed(st, { volume, chuteRaw }, today) {
+  const base = Object.entries(st.days).filter(([k, d]) => k < today && d.volume > 0 && d.need > 0), share = (c, v) => (c == null || Number.isNaN(c) ? null : c / v), mine = share(chuteRaw, volume);
+  const days = base.map(([date, d]) => { const s = share(d.chuteRaw, d.volume), gap = Math.abs(Math.log(volume / d.volume)); return { date, need: d.need, rate: d.volume / d.need, gap, far: gap + (mine == null ? 0 : s == null ? 0.1 : Math.abs(mine - s)) }; })
+    .filter((d) => d.gap <= Math.log(1.25) + 1e-9).sort((a, b) => a.far - b.far || (a.date < b.date ? 1 : -1)).slice(0, 7);
+  if (days.length < 3) return { n: null, total: base.length, days };
+  const q = days.map((d) => d.rate).sort((a, b) => a - b), m = q.length >> 1, rate = q.length % 2 ? q[m] : (q[m - 1] + q[m]) / 2;
+  return { n: Math.min(LIMITS.need, Math.max(1, minNeed(st), Math.round(volume / rate))), rate, total: base.length, days };
+}
 function personStats(st, ym) {
   const end = ym + '-32', rows = new Map();
   const get = (id, name, type) => {
@@ -1309,7 +1333,8 @@ async function confirmDiscard() {
   if (!dayDraft || !dayDraft.dirty) return true;
   return Boolean(await ask('저장하지 않은 변경이 있어요', '변경 내용을 버리고 나갈까요?', [{ label: '저장하지 않고 나가기', value: true, kind: 'danger' }]));
 }
-function refreshOpenDay() {                                                // 실행 취소·다른 탭 저장 후
+function refreshOpenDay() {
+  refreshSheet();                                                // 실행 취소·다른 탭 저장 후
   if (!dayDraft || !modals.some((m) => m.id === 'day') || dayDraft.dirty) return;
   dayDraft = makeDraft(dayDraft.date, dayDraft.tab); runLive(); drawDay();
 }
@@ -1365,6 +1390,7 @@ function updateDay() {
   if (tired.length) hints.push(html`<div class="hint warn"><span><b>${limit}일 넘게 연속 근무</b> ${tired.map((p) => `${p.name}(${streakWith(state, p.id, x.date)}일째)`).join(', ')}</span></div>`);
   if (rest.length) hints.push(html`<div class="hint info"><span><b>쉬는 차례</b> ${rest.map((p) => p.name).join(', ')} · 넣으면 연속 근무가 ${limit}일을 넘어 자동 배정에서 뺐습니다.</span></div>`);
   if (hasUntyped()) hints.push(html`<div class="hint warn"><span>근무 구분이 없는 직원은 자동 배정에서 빠집니다.</span></div>`);
+  const tip = suggestHint(x); if (tip) hints.unshift(tip);
   const past = lastWeek(x);
   if (past) hints.push(html`<div class="hint info"><span><b>${dayLabel(past.date)}</b> 값: 총물량 ${fmt(past.volume)} · 슈트 원물량 ${fmt(past.chuteRaw)} · 필요 ${fmt(past.need)}명</span><button type="button" class="btn small" data-act="dd-copy-week" data-key="dd-copy-week">같은 값 넣기</button></div>`);
   fill('dd-hint', hints);
@@ -1401,7 +1427,7 @@ function candidates(x, q = '') {
 const candNote = (p, hh, m) => (p.type === 'fixed' ? '배정 가능' : `이 달 ${m}일${hh.last ? ' · 최근 ' + hh.last.slice(5).replace('-', '/') : ''}`);
 function drawCands() {
   const list = candidates(dayDraft, dayDraft.qa.trim());
-  fill('dd-cands', list.length ? list.map(({ p, b, h: hh, m }) => html`<div class="cand"><b>${p.name}</b>${typeTag(p.type)}<small class="${b ? 'bad' : ''}">${b ? BLOCK_LABEL[b] : candNote(p, hh, m)}</small><button type="button" class="btn small" data-act="dd-add" data-id="${p.id}" data-key="add-${p.id}" ${b === 'unavailable' || b === 'type' ? new Safe('disabled') : ''}>${b === 'warn' ? '예외 승인 후 추가' : '추가'}</button></div>`) : html`<div class="none-new"><p class="muted">추가할 수 있는 직원이 없습니다.</p><button type="button" class="btn small" data-act="new-open" data-name="${dayDraft.qa.trim()}" data-key="cand-new">${dayDraft.qa.trim() ? `'${dayDraft.qa.trim()}' 신규 등록` : '신규 인원 추가'}</button></div>`);
+  fill('dd-cands', list.length ? list.map(({ p, b, h: hh, m }) => html`<div class="cand"><b>${p.name}</b>${typeTag(p.type)}<small class="${b ? 'bad' : ''}">${b ? BLOCK_LABEL[b] : candNote(p, hh, m)}</small>${b !== 'unavailable' && callButtons(p, dayDraft.date)}<button type="button" class="btn small" data-act="dd-add" data-id="${p.id}" data-key="add-${p.id}" ${b === 'unavailable' || b === 'type' ? new Safe('disabled') : ''}>${b === 'warn' ? '예외 승인 후 추가' : '추가'}</button></div>`) : html`<div class="none-new"><p class="muted">추가할 수 있는 직원이 없습니다.</p><button type="button" class="btn small" data-act="new-open" data-name="${dayDraft.qa.trim()}" data-key="cand-new">${dayDraft.qa.trim() ? `'${dayDraft.qa.trim()}' 신규 등록` : '신규 인원 추가'}</button></div>`);
 }
 function draftErrors() {
   const x = dayDraft, e = {};
@@ -1461,7 +1487,7 @@ on('dd-who', (el) => {
 onInput('swap-q', () => drawSwap());
 function drawSwap() {
   const q = $('swap-q').value.trim(), all = candidates(dayDraft).filter((c) => !c.b), first = all[0], list = all.filter((c) => c.p.name.includes(q));
-  fill('swap-list', list.length ? list.map((c) => html`<div class="cand"><b>${c.p.name}</b>${typeTag(c.p.type)}${c === first && html`<span class="tag ok">추천</span>`}<small>${candNote(c.p, c.h, c.m)}</small><button type="button" class="btn small ${c === first ? 'primary' : ''}" data-act="swap-to" data-id="${c.p.id}" data-key="sw-${c.p.id}">교체</button></div>`) : html`<p class="muted pad">${all.length ? '검색 결과가 없습니다.' : '대신 나올 수 있는 직원이 없습니다. 휴무자, 배정 제외자, 쉬는 차례인 직원은 배정 화면의 직원 직접 추가에서 고를 수 있습니다.'}</p>`);
+  fill('swap-list', list.length ? list.map((c) => html`<div class="cand"><b>${c.p.name}</b>${typeTag(c.p.type)}${c === first && html`<span class="tag ok">추천</span>`}<small>${candNote(c.p, c.h, c.m)}</small>${callButtons(c.p, dayDraft.date)}<button type="button" class="btn small ${c === first ? 'primary' : ''}" data-act="swap-to" data-id="${c.p.id}" data-key="sw-${c.p.id}">교체</button></div>`) : html`<p class="muted pad">${all.length ? '검색 결과가 없습니다.' : '대신 나올 수 있는 직원이 없습니다. 휴무자, 배정 제외자, 쉬는 차례인 직원은 배정 화면의 직원 직접 추가에서 고를 수 있습니다.'}</p>`);
 }
 async function finishSwap(p) {
   const x = dayDraft, s = swap, off = s.id && $('swap-off').checked, i = x.roster.findIndex(sameEntry); if (i < 0) return;
@@ -2037,6 +2063,85 @@ function offByMonth() {
 }
 
 /* ============================================================
+ * 월말 근무 집계표: 오늘까지의 실제 근무만 센다 (앞으로의 배정은 제외)
+ * ============================================================ */
+let sheet = null;
+const nextMonth = (ym, n) => { const t = new Date(ym + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + n); return t.toISOString().slice(0, 7); };
+on('sheet-open', () => {
+  sheet = { ym: ui.month > today.slice(0, 7) ? today.slice(0, 7) : ui.month, att: true };
+  openModal({ id: 'sheet', title: '월말 근무 집계표', size: 'wide', body: '', foot: '', onClose: () => { sheet = null; } });
+  drawSheet();
+});
+function drawSheet() {
+  const r = monthSheet(state, sheet.ym, today), a = sheet.att, sum = (f) => r.rows.reduce((n, x) => n + x[f], 0);
+  fill('sheet-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="sheet-step" data-n="-1" data-key="sh-prev" aria-label="이전 달">${icon('left')}</button><b id="sheet-month">${monthLabel(sheet.ym)}</b><button type="button" class="icon-btn" data-act="sheet-step" data-n="1" data-key="sh-next" aria-label="다음 달" ${sheet.ym >= today.slice(0, 7) ? new Safe('disabled') : ''}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="sheet-att" data-change="sheet-att" ${a ? new Safe('checked') : ''}>지각·결근 포함</label></div>
+<p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다.` : '이 달은 아직 시작하지 않았습니다.'}</p>
+${r.unchecked.length > 0 && html`<div class="hint warn sheet-un"><span><b>출근 체크 안 한 날 ${r.unchecked.length}일</b> 배정된 사람 모두 출근으로 계산했습니다. 날짜를 눌러 확인하세요.</span><div class="chips">${r.unchecked.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sh-un-${k}">${+k.slice(8)}일</button>`)}</div></div>`}
+${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
+  fill('sheet-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${r.rows.length > 0 && html`<button type="button" class="btn" data-act="sheet-copy" data-key="sheet-copy">${icon('copy')}글로 복사</button><button type="button" class="btn" data-act="sheet-csv" data-key="sheet-csv">${icon('out')}엑셀(CSV)</button><button type="button" class="btn primary" data-act="sheet-print" data-key="sheet-print">${icon('print')}인쇄</button>`}`);
+}
+const refreshSheet = () => { if (sheet && modals.some((m) => m.id === 'sheet')) drawSheet(); };
+const sheetDates = (x) => Object.keys(x.marks).filter((k) => x.marks[k] !== 'absent').map((k) => +k.slice(8)).join(', ') || '없음';
+const sheetNow = () => monthSheet(state, sheet.ym, today);
+const sheetTitle = (r) => `${state.settings.centerName} ${monthLabel(sheet.ym)} 근무 집계표`;
+const sheetNote = (r) => `${r.until} 기준${r.unchecked.length ? ` · 출근 체크 안 한 ${r.unchecked.length}일은 배정된 사람 모두 출근으로 계산` : ''}`;
+on('sheet-step', (el) => { const ym = nextMonth(sheet.ym, +el.dataset.n); if (ym <= today.slice(0, 7)) { sheet.ym = ym; drawSheet(); } });
+onInput('sheet-att', (el) => { sheet.att = el.checked; drawSheet(); });
+on('sheet-copy', async () => {
+  const r = sheetNow(), text = [`[${sheetTitle(r)}]`, sheetNote(r), '', ...r.rows.map((x) => `${x.name}(${typeInfo(x.type).short}) 출근 ${x.work}일${sheet.att ? `${x.late ? ` · 지각 ${x.late}` : ''}${x.absent ? ` · 결근 ${x.absent}` : ''}` : ''}\n  ${sheetDates(x)}`)].join('\n');
+  toast((await copyText(text)) ? '집계표를 글로 복사했습니다' : '자동 복사가 막혀 있어요. 인쇄나 엑셀을 이용하세요');
+});
+const markText = (m) => (m === 'absent' ? (sheet.att ? '결근' : '') : m === 'late' && sheet.att ? '지각' : m ? 'O' : '');
+on('sheet-csv', () => {
+  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att;
+  download(`${sheet.ym}-근무집계표.csv`, toCsv([['이름', '구분', '출근일수', ...(a ? ['지각', '결근'] : []), ...ds.map((k) => `${+k.slice(8)}일(${WEEK[dow(k)]})`)], ...r.rows.map((x) => [x.name, typeInfo(x.type).label, x.work, ...(a ? [x.late, x.absent] : []), ...ds.map((k) => markText(x.marks[k]))]), [], [sheetNote(r)]]), 'text/csv;charset=utf-8');
+  toast('엑셀용 파일을 저장했습니다', 'ok');
+});
+on('sheet-print', () => {
+  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, short = (m) => ({ 결근: '결', 지각: '지' }[markText(m)] || (markText(m) ? '●' : ''));
+  printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${short(x.marks[k])}</td>`)}<td class="c"><b>${x.work}</b></td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
+});
+
+/* ============================================================
+ * 바로 전화·문자: 번호는 연동하지 않으므로 이 기기에 저장된 번호만 쓴다
+ * ============================================================ */
+const telOf = (p) => { const d = p.phone.replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 8 ? d : ''; };
+function callButtons(p, date) {
+  const tel = telOf(p); if (!tel) return html`<span class="calls"><button type="button" class="btn small" data-act="phone-add" data-id="${p.id}" data-key="ph-${p.id}" aria-label="${p.name} 전화번호 넣기">번호 넣기</button></span>`;
+  const msg = `${p.name}님, 안녕하세요. ${state.settings.centerName}입니다. ${dayLabel(date)} 근무 가능하실까요?`;
+  return html`<span class="calls"><a class="btn small" href="tel:${tel}" data-key="call-${p.id}" aria-label="${p.name} 전화 걸기" title="${p.phone}">전화</a><a class="btn small" href="sms:${tel}?&body=${encodeURIComponent(msg)}" data-key="sms-${p.id}" aria-label="${p.name} 문자 쓰기">문자</a></span>`;
+}
+on('phone-add', (el) => {
+  const p = personOf(state, el.dataset.id); if (!p) return;
+  openModal({ id: 'phone', title: `${p.name} 전화번호`, body: html`<label>전화번호<input id="ph-in" type="tel" maxlength="${LIMITS.phone}" placeholder="010-0000-0000" autocomplete="off" autofocus></label><p class="field-msg" id="ph-msg" role="alert"></p><p class="muted">번호는 연동되지 않고 이 기기에만 저장됩니다.</p>`,
+    foot: html`<button type="button" class="btn" data-act="modal-close">취소</button><span class="grow"></span><button type="button" class="btn primary" data-act="phone-save" data-id="${p.id}" data-key="ph-save">저장</button>` });
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'ph-in') { e.preventDefault(); document.querySelector('[data-key="ph-save"]').click(); } });
+on('phone-save', async (el) => {
+  const phone = phoneFromText($('ph-in').value), n = phone.replace(/\D/g, '').length;
+  if (!/^[\d\s()+-]+$/.test(phone) || n < 8 || phone.length > LIMITS.phone) { $('ph-msg').textContent = '전화번호 형식을 확인하세요.'; $('ph-in').focus(); return; }
+  if (!commit('전화번호 저장', (st) => { personOf(st, el.dataset.id).phone = phone; })) return;
+  await closeModal('phone', true); if (swap) drawSwap(); if (dayDraft) drawCands(); toast('전화번호를 저장했습니다', 'ok');
+});
+
+/* ---------- 필요 인원 추천 ---------- */
+function suggestHint(x) {
+  if (x.date < today || hasAtt(x)) return '';
+  const v = parseNum(x.volume, { max: LIMITS.volume, int: true }), raw = parseNum(x.chuteRaw, { max: LIMITS.chute }); if (!v) return '';
+  const s = suggestNeed(state, { volume: v, chuteRaw: raw }, today);
+  if (!s.n) return x.live && html`<div class="hint info" id="dd-suggest"><span>${s.total < 3 ? `물량과 필요 인원이 함께 저장된 지난 날이 3일 이상 쌓이면 추천 인원이 나옵니다. (지금 ${s.total}일)` : '물량이 비슷한 지난 기록이 3일보다 적어 추천하지 않습니다.'}</span></div>`;
+  if (draftNeed() === s.n) return '';
+  return html`<div class="hint info" id="dd-suggest"><span><b>추천 ${s.n}명</b> 물량이 비슷했던 ${s.days.length}일(${s.days.slice(0, 3).map((d) => `${+d.date.slice(5, 7)}/${+d.date.slice(8)} ${d.need}명`).join(', ')}${s.days.length > 3 ? ' 등' : ''})은 1명당 약 ${fmt(Math.round(s.rate))}개였습니다.</span><button type="button" class="btn small" data-act="dd-suggest" data-n="${s.n}" data-key="dd-suggest">${s.n}명 넣기</button></div>`;
+}
+on('dd-suggest', (el) => { const x = dayDraft; x.need = el.dataset.n; $('dd-need').value = x.need; touch(); runLive(); updateDay(); });
+on('batch-suggest', () => {
+  let n = 0, no = 0;
+  for (const r of ui.batch.rows) { const v = batchParse(r); if (r.date < today || v.need != null || !v.volume) continue; const s = suggestNeed(state, v, today); if (s.n) { r.need = String(s.n); n++; } else no++; }
+  if (n) { ui.batch.dirty = true; render(); }
+  toast(n ? `${n}일에 추천 인원을 넣었습니다. 확인한 뒤 저장하세요${no ? ` (기록이 적은 ${no}일 제외)` : ''}` : no ? '물량이 비슷한 지난 기록이 3일 이상 있어야 추천할 수 있습니다' : '오늘 이후 날짜에 총물량을 먼저 넣고 필요 인원은 비워 두세요', n ? 'ok' : 'bad');
+});
+
+/* ============================================================
  * 근로계약: 작성일·만료일 관리, 만료 하루 전·당일 알림
  * ============================================================ */
 const contractLeft = (p) => (p.contractEnd ? Math.round((Date.parse(p.contractEnd) - Date.parse(today)) / 86400e3) : null);
@@ -2386,6 +2491,7 @@ const GUIDES = {
     ['#view .hint.info', '실제 비율과 설정 비율', '둘이 다르면 지난 명단이 그대로 있거나, 거의 모두 나와야 하는 물량일 수 있습니다.'],
     ['#stats-table .meter', '이 달 근무', '출근일입니다. 결근한 날은 빠지고, 앞으로 배정된 날은 포함됩니다.'],
     ['#stats-table .date-btn', '근무 날짜', '숫자를 누르면 그 날짜가 열립니다.'],
+    ['[data-key="sheet-open"]', '월말 집계표', '급여 담당에게 넘길 출근·지각·결근 일수를 한 장으로 만듭니다.'],
     ['[data-key="ps-open"]', '개인별 안내문', '직원마다 근무일을 적은 글을 만들어 한 명씩 복사합니다.'],
   ],
   notice: [
@@ -2408,7 +2514,7 @@ const GUIDES = {
     ['#view [data-act="share-app"]', '편집하는 파일', '다른 PC에서 이어서 쓸 때 씁니다. 서로 자동으로 맞춰지지는 않습니다.'],
   ],
   'day-edit': [
-    ['#dd-volume', '물량 입력', '총물량과 슈트 원물량을 넣으면 슈트물량은 자동으로 계산됩니다.'],
+    ['#dd-volume', '물량 입력', '총물량과 슈트 원물량을 넣으면 슈트물량은 자동으로 계산됩니다. 지난 기록이 쌓이면 추천 인원도 나옵니다.'],
     ['#day .stepper', '총 필요 인원', '고정인원까지 포함한 숫자입니다. 새 날짜는 숫자를 바꾸면 명단도 바로 바뀝니다.'],
     ['[data-key="dd-copy-week"]', '지난주 값 가져오기', '같은 요일의 물량과 필요 인원을 한 번에 넣습니다.'],
     ['[data-key="hint-fill"]', '부족한 자리 채우기', '다음 순번 직원을 자동으로 넣습니다.'],
@@ -2436,6 +2542,7 @@ const GUIDES = {
   swap: [
     ['#swap .check', '출근 불가 표시', '켜 두면 다시 자동 배정해도 이 날짜에는 들어가지 않습니다.'],
     ['#swap-list', '추천순 후보', '맨 위가 다음 순번입니다. 교체를 누르면 바로 바뀝니다.'],
+    ['#swap .calls', '바로 전화·문자', '이 기기에 저장된 번호로 겁니다. 번호가 없으면 바로 넣을 수 있습니다.'],
     ['[data-key="swap-new"]', '신규 인원으로 교체', '새로 온 사람을 등록하면서 바로 대타로 넣습니다.'],
     ['[data-act="swap-drop"]', '대타 없이 빼기', '자리를 비워 두고 나중에 채울 때 씁니다.'],
   ],
@@ -2590,7 +2697,7 @@ on('ratio-save', () => {
 const legacyText = () => Object.keys(state.days).filter((k) => k.startsWith(ui.month)).sort().map((k) => { const d = state.days[k]; return [+k.slice(8), d.volume ?? '-', d.chuteRaw ?? '-', d.need ?? '-'].join(', '); }).join('\n');
 function viewBatch() {
   loadBatch(); const b = ui.batch;
-  return html`<div class="toolbar">${seg('batch-tab', [['table', '표로 입력'], ['text', '텍스트 붙여넣기']], b.tab, '입력 방식')}${b.tab === 'table' && html`<label class="check"><input type="checkbox" id="batch-past" data-change="batch-past" ${b.past ? new Safe('checked') : ''}>지난 날짜의 저장된 명단도 재배정 대상에 포함</label>`}</div>
+  return html`<div class="toolbar">${seg('batch-tab', [['table', '표로 입력'], ['text', '텍스트 붙여넣기']], b.tab, '입력 방식')}${b.tab === 'table' && html`<label class="check"><input type="checkbox" id="batch-past" data-change="batch-past" ${b.past ? new Safe('checked') : ''}>지난 날짜의 저장된 명단도 재배정 대상에 포함</label><button type="button" class="btn" data-act="batch-suggest" data-key="batch-suggest">빈 필요 인원 추천으로 채우기</button>`}</div>
 ${b.tab === 'text' ? html`<section class="panel"><p class="help">한 줄에 <b>일자, 총물량, 슈트 원물량, 필요 인원</b> 순으로 입력하세요. 값이 없으면 <b>-</b>를 넣고, 쉼표로 구분할 때는 천 단위 쉼표 없이 입력합니다. 엑셀에서 복사한 4개 열은 그대로 붙여넣을 수 있습니다.</p><label class="sr" for="batch-text">일괄 입력 텍스트</label><textarea id="batch-text" data-in="batch-text" rows="14" spellcheck="false" placeholder="1, 5000, 1500, 15&#10;2, 6200, 1800, 18">${b.text ?? legacyText()}</textarea><div id="batch-text-msg" class="field-msg" role="alert"></div><div class="row end"><button type="button" class="btn primary" data-act="batch-parse">표에 넣고 확인하기</button></div></section>`
     : html`${ratioPanel()}<p class="help">엑셀에서 <b>총물량 · 슈트 원물량 · 필요 인원</b>을 복사해 시작할 칸에 붙여넣을 수 있습니다. 예상 배정은 이미 저장된 명단은 유지하고 나머지 날짜를 날짜순으로 배정했을 때의 결과입니다.</p>
 <div class="table-wrap grid-wrap" data-scroll="batch"><table class="grid batch"><thead><tr><th>날짜</th><th>요일</th><th>총물량</th><th>슈트 원물량</th><th class="n">슈트물량</th><th>필요 인원</th><th class="n">예상 배정</th><th class="n">부족</th></tr></thead><tbody>${b.rows.map((r, i) => html`<tr class="${r.date === today ? 'is-today' : ''}" data-row="${i}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${r.date}">${+r.date.slice(5, 7)}/${+r.date.slice(8)}</button></td><td class="d${dow(r.date)} wd">${WEEK[dow(r.date)]}</td>${BATCH_COLS.slice(0, 2).map((c) => batchCell(r, i, c))}<td class="n" data-l="슈트물량" data-o="chute"></td>${batchCell(r, i, 'need')}<td class="n" data-l="예상 배정" data-o="assigned"></td><td class="n" data-l="부족" data-o="short"></td></tr>`)}</tbody></table></div>
@@ -2795,7 +2902,7 @@ function flowLine() {
   return html`<div class="hint info"><span><b>${monthLabel(ui.month)}</b> 1명 평균 셔틀 <b>${a.shuttle.toFixed(1)}일</b> · 자차 <b>${a.car.toFixed(1)}일</b>${a.car > 0 && a.shuttle > 0 && ` · 실제 비율 ${(a.shuttle / a.car).toFixed(2)}:1`} · 설정 비율 ${f.shuttle}:${f.car}</span><button type="button" class="btn small" data-act="go" data-page="batch" data-key="stats-ratio">비율 바꾸기</button></div>`;
 }
 function viewStats() {
-  return html`<div class="toolbar">${seg('stats-type', [['all', '전체'], ...TYPES.map((t) => [t.id, t.short])], ui.stats.type, '근무 구분')}<div class="row filters"><input type="search" id="st-q" data-in="stats-q" placeholder="이름 검색" aria-label="이름 검색" value="${ui.stats.q}">${seg('stats-sort', [['desc', '많은 순'], ['asc', '적은 순']], ui.stats.sort, '정렬')}<button type="button" class="btn" data-act="csv-stats">${icon('out')}CSV</button><button type="button" class="btn primary" data-act="ps-open" data-key="ps-open">${icon('copy')}개인별 안내문</button></div></div>
+  return html`<div class="toolbar">${seg('stats-type', [['all', '전체'], ...TYPES.map((t) => [t.id, t.short])], ui.stats.type, '근무 구분')}<div class="row filters"><input type="search" id="st-q" data-in="stats-q" placeholder="이름 검색" aria-label="이름 검색" value="${ui.stats.q}">${seg('stats-sort', [['desc', '많은 순'], ['asc', '적은 순']], ui.stats.sort, '정렬')}<button type="button" class="btn" data-act="sheet-open" data-key="sheet-open">월말 집계표</button><button type="button" class="btn" data-act="csv-stats">${icon('out')}CSV</button><button type="button" class="btn primary" data-act="ps-open" data-key="ps-open">${icon('copy')}개인별 안내문</button></div></div>
 ${flowLine()}<p class="help">평균 대비는 같은 구분 직원들의 이 달 평균과 비교한 값이며, 함께 나눠 배정하는 셔틀과 자차는 합친 뒤 설정한 출근일 비율(${ratioText(state)})에 맞춰 평균을 냅니다. 평균보다 30% 이상이면서 2회 이상 많으면 <span class="tag warn">편중</span>으로 표시합니다. 앞으로 예정된 배정도 횟수에 포함되고, 출근 체크에서 결근으로 표시한 날은 빠집니다.</p><div class="table-wrap" id="stats-table" data-scroll="stats">${statsTable()}</div>`;
 }
 function statsTable() {
@@ -2898,7 +3005,9 @@ on('wipe', async () => {
 function viewExport() {
   const ds = monthDates(ui.month).filter((k) => state.days[k]), item = (t, d, b) => html`<li><div><b>${t}</b><p>${d}</p></div><div class="row">${b}</div></li>`;
   const daySel = (id) => html`<select id="${id}" aria-label="날짜">${ds.map((k) => html`<option value="${k}" ${k === today ? new Safe('selected') : ''}>${dayLabel(k)}</option>`)}</select>`;
-  return html`<section class="panel"><div class="panel-head"><h2>CSV <small>엑셀에서 한글이 깨지지 않는 UTF-8 BOM 형식</small></h2></div><ul class="exports">
+  return html`<section class="panel"><div class="panel-head"><h2>급여 자료</h2></div><ul class="exports">
+${item('월말 근무 집계표', '직원별 출근·지각·결근 일수와 근무 날짜를 인쇄하거나 엑셀 파일로 받습니다.', html`<button type="button" class="btn primary" data-act="sheet-open" data-key="sheet-open">집계표 열기</button>`)}</ul></section>
+<section class="panel"><div class="panel-head"><h2>CSV <small>엑셀에서 한글이 깨지지 않는 UTF-8 BOM 형식</small></h2></div><ul class="exports">
 ${item('월간 근무표', '물량, 필요·배정·부족 인원, 구분별 명단, 휴무·출근 불가', html`<button type="button" class="btn" data-act="csv-month">CSV 받기</button>`)}
 ${item('개인별 근무 통계', '근무 횟수, 마지막 근무일, 근무 날짜, 휴무 횟수 (경고는 제외)', html`<button type="button" class="btn" data-act="csv-stats">CSV 받기</button>`)}
 ${ds.length > 0 && item('일별 배정 명단', '선택한 날짜의 구분과 이름', html`${daySel('ex-csv')}<button type="button" class="btn" data-act="csv-day">CSV 받기</button>`)}</ul></section>
