@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
 <title>출근표 아이폰 위젯</title><link rel="icon" href="favicon-32x32.png?v=3">
 <style>body{margin:0 auto;max-width:620px;padding:22px 18px 60px;color:#18212f;font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px}p,ol{margin:6px 0}ol{padding-left:22px}li{margin:7px 0}button{font:inherit;font-weight:700;width:100%;min-height:52px;border:0;border-radius:8px;background:#1f5fd0;color:#fff;margin:10px 0 4px}textarea{width:100%;box-sizing:border-box;height:130px;font:12px/1.45 ui-monospace,monospace;color:#56627a;border:1px solid #cfd7e2;border-radius:8px;padding:10px}a{color:#1f5fd0}#m{min-height:24px;color:#17784a;font-weight:600}.s{color:#56627a;font-size:14px}</style></head><body>
-<h1>출근표 아이폰 위젯</h1><p class="s">오늘·내일 인원과 내 출결, 계약 만료 인원을 홈 화면에서 봅니다. 위젯에는 직원 이름이 나오지 않고, 계약 만료 알림에는 이름이 나옵니다.</p>
+<h1>출근표 아이폰 위젯</h1><p class="s">오늘 인원과 부족 인원, 앞으로 며칠의 일정, 내 출결, 계약 만료 인원을 홈 화면에서 봅니다. 출근 체크가 남았을 때 누르면 출근 체크 화면이 열립니다. 위젯에는 직원 이름이 나오지 않고, 계약 만료 알림에는 이름이 나옵니다.</p>
 <h2>1. 앱 설치</h2><p><a href="https://apps.apple.com/app/scriptable/id1405459188">App Store에서 Scriptable 받기</a> (무료)</p>
 <h2>2. 코드 복사</h2><button type="button" id="b">위젯 코드 복사</button><p id="m" role="status"></p><textarea id="t" readonly aria-label="위젯 코드" spellcheck="false">// 물류센터 출근표 위젯 (Scriptable 앱용)
 // 처음 한 번은 Scriptable 앱에서 실행해 로그인하세요. 비밀번호는 저장하지 않습니다.
@@ -13,11 +13,8 @@ const SITE = &quot;https://solhan77-cmd.github.io/work-schedule/&quot;;
 const AUTH = &quot;https://identitytoolkit.googleapis.com&quot;, TOKEN = &quot;https://securetoken.googleapis.com&quot;, DB_QUERY = &quot;&quot;;
 const KEY = &quot;work-schedule-login&quot;;
 
-const C = {
-  bg: Color.dynamic(new Color(&quot;#FFF6F1&quot;), new Color(&quot;#1E2430&quot;)), ink: Color.dynamic(new Color(&quot;#18212F&quot;), new Color(&quot;#F3F5F9&quot;)),
-  sub: Color.dynamic(new Color(&quot;#6A7488&quot;), new Color(&quot;#A3AEC2&quot;)), ok: Color.dynamic(new Color(&quot;#17784A&quot;), new Color(&quot;#5BD69A&quot;)),
-  warn: Color.dynamic(new Color(&quot;#A85B00&quot;), new Color(&quot;#FFB454&quot;)), bad: Color.dynamic(new Color(&quot;#C62F2F&quot;), new Color(&quot;#FF8078&quot;)),
-};
+// 앱 아이콘과 같은 짙은 남색 바탕 (밝은 화면·어두운 화면 모두 같은 모습)
+const C = Object.fromEntries(Object.entries({ top: &quot;#1C2536&quot;, bottom: &quot;#0E141F&quot;, ink: &quot;#F5F7FB&quot;, sub: &quot;#94A1B8&quot;, line: &quot;#2B3548&quot;, ok: &quot;#3DDC97&quot;, warn: &quot;#FFB454&quot;, bad: &quot;#FF7B72&quot; }).map(([k, v]) =&gt; [k, new Color(v)]));
 
 /* ---------- 서버 ---------- */
 async function call(url, method, headers, body) {
@@ -54,16 +51,16 @@ function summary(st) {
   const roster = (k) =&gt; ((st.days[k] || {}).roster || []).map((e) =&gt; (typeof e === &quot;number&quot; ? st.dict[e] : e));
   const info = (k) =&gt; {
     const d = st.days[k], r = roster(k), n = (a) =&gt; r.filter((e) =&gt; e.att === a).length, work = r.length - n(&quot;absent&quot;);
-    return { date: k, exists: Boolean(d), total: r.length, work, late: n(&quot;late&quot;), absent: n(&quot;absent&quot;), checked: r.some((e) =&gt; e.att), short: d &amp;&amp; d.need != null ? Math.max(0, d.need - work) : 0 };
+    return { date: k, exists: Boolean(d), total: r.length, work, need: d &amp;&amp; d.need != null ? d.need : 0, todo: r.length - r.filter((e) =&gt; e.att).length, late: n(&quot;late&quot;), absent: n(&quot;absent&quot;), checked: r.some((e) =&gt; e.att), short: d &amp;&amp; d.need != null ? Math.max(0, d.need - work) : 0 };
   };
   const today = day(0), id = st.settings.adminId, p = st.people.find((x) =&gt; x.id === id &amp;&amp; x.active); let me = null;
   if (p) {
     const e = roster(today).find((x) =&gt; x.id === id);
     const next = Object.keys(st.days).sort().find((k) =&gt; k &gt; today &amp;&amp; roster(k).some((x) =&gt; x.id === id));
-    me = { now: e ? ({ absent: &quot;결근&quot;, late: &quot;지각&quot;, ok: &quot;출근&quot; }[e.att] || &quot;출근 예정&quot;) : isOff(p, today) ? &quot;휴무&quot; : &quot;근무 없음&quot;, next: next ? label(next) : &quot;&quot; };
+    me = { now: e ? ({ absent: &quot;결근&quot;, late: &quot;지각&quot;, ok: &quot;출근&quot; }[e.att] || &quot;출근 예정&quot;) : isOff(p, today) ? &quot;휴무&quot; : &quot;근무 없음&quot;, next: next ? label(next) : &quot;&quot;, month: Object.keys(st.days).filter((k) =&gt; k &lt;= today &amp;&amp; k.startsWith(today.slice(0, 7)) &amp;&amp; roster(k).some((x) =&gt; x.id === id &amp;&amp; x.att !== &quot;absent&quot;)).length };
   }
   const ends = st.people.filter((x) =&gt; x.active &amp;&amp; x.contractEnd).map((x) =&gt; x.contractEnd), count = (f) =&gt; ends.filter(f).length, lead = Math.max(1, ...alertRule(st).days);
-  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) =&gt; k === today), tomorrow: count((k) =&gt; k === day(1)), lead, soon: count((k) =&gt; k &gt; day(1) &amp;&amp; k &lt;= day(lead)), over: count((k) =&gt; k &lt; today) }, at: Date.now() };
+  return { today: info(today), tomorrow: info(day(1)), week: [1, 2, 3, 4, 5, 6].map((n) =&gt; info(day(n))), me, contract: { today: count((k) =&gt; k === today), tomorrow: count((k) =&gt; k === day(1)), lead, soon: count((k) =&gt; k &gt; day(1) &amp;&amp; k &lt;= day(lead)), over: count((k) =&gt; k &lt; today) }, at: Date.now() };
 }
 
 /* ---------- 계약 만료 아이폰 알림: 프로그램에서 고른 날과 시각 ---------- */
@@ -104,39 +101,65 @@ function text(box, t, size, color, bold) {
 }
 const headline = (d) =&gt; (!d.exists || !d.total ? &quot;배정 없음&quot; : d.checked ? &quot;출근 &quot; + d.work + &quot;명&quot; : &quot;배정 &quot; + d.total + &quot;명&quot;);
 const detail = (d) =&gt; (!d.total ? &quot;&quot; : d.checked ? &quot;지각 &quot; + d.late + &quot; · 결근 &quot; + d.absent : &quot;출근 체크 전&quot;);
-const shortText = (d) =&gt; (d.exists ? (d.short ? &quot;부족 &quot; + d.short + &quot;명&quot; : &quot;부족 없음&quot;) : &quot;&quot;);
 const hhmm = (t) =&gt; new Date(t + 9 * 3600e3).toISOString().slice(11, 16);
+const wday = (k) =&gt; &quot;일월화수목금토&quot;[dow(k)];
+const row = (box, gap) =&gt; { const x = box.addStack(); x.layoutHorizontally(); x.centerAlignContent(); x.spacing = gap || 0; return x; };
+const column = (box, gap) =&gt; { const x = box.addStack(); x.layoutVertically(); x.spacing = gap || 0; return x; };
+/** 오늘 상태 한마디와 색 */
+function state(d) {
+  if (!d.exists || !d.total) return d.short ? [&quot;부족 &quot; + d.short, C.bad] : [&quot;일정 없음&quot;, C.sub];
+  return d.short ? [&quot;부족 &quot; + d.short, C.bad] : [&quot;인원 충족&quot;, C.ok];
+}
+const attColor = (d) =&gt; (!d.checked ? C.warn : d.absent ? C.bad : d.late ? C.warn : C.ok);
+const attText = (d) =&gt; (d.checked &amp;&amp; d.todo ? &quot;체크 안 함 &quot; + d.todo + &quot;명&quot; : detail(d));
+/** 필요한 인원 중 몇 명이 찼는지 막대로 */
+function bar(box, d, width) {
+  const max = Math.max(d.need, d.work, 1), full = Math.round(width * d.work / max), b = box.addStack(); b.size = new Size(width, 6); b.cornerRadius = 3; b.backgroundColor = C.line; b.layoutHorizontally();
+  if (full &gt; 0) { const f = b.addStack(); f.size = new Size(Math.max(6, full), 6); f.cornerRadius = 3; f.backgroundColor = d.short ? C.bad : C.ok; f.addSpacer(); }
+  if (full &lt; width) b.addSpacer();
+}
+/** 오늘 큰 숫자 */
+function todayBox(box, d, width) {
+  const [word, color] = state(d), h = row(box); h.size = new Size(width, 0); text(h, d.checked ? &quot;출근&quot; : &quot;배정&quot;, 12, C.sub, true); h.addSpacer(); text(h, word, 12, color, true);
+  const n = row(box, 3); n.bottomAlignContent(); text(n, d.checked ? d.work : d.total, 34, C.ink, true); text(n, d.need ? &quot;/ &quot; + d.need + &quot;명&quot; : &quot;명&quot;, 14, C.sub, true);
+  box.addSpacer(3); bar(box, d, width); box.addSpacer(6); text(box, attText(d) || &quot; &quot;, 12, attColor(d), true);
+}
 function build(s, family) {
-  const w = new ListWidget(); w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
-  const lock = String(family || &quot;&quot;).startsWith(&quot;accessory&quot;);
-  if (!lock) { w.backgroundColor = C.bg; w.setPadding(14, 15, 12, 15); }
+  const w = new ListWidget(), lock = String(family || &quot;&quot;).startsWith(&quot;accessory&quot;); w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
+  w.url = SITE + (!s.error &amp;&amp; s.today.total &amp;&amp; (!s.today.checked || s.today.todo) ? &quot;#checkin&quot; : &quot;&quot;);              // 체크할 사람이 남았으면 출근 체크로
+  if (!lock) { const g = new LinearGradient(); g.colors = [C.top, C.bottom]; g.locations = [0, 1]; w.backgroundGradient = g; w.setPadding(13, 14, 11, 14); }
   if (s.error) { const x = text(w, lock ? &quot;출근표 확인 필요&quot; : s.error, lock ? 12 : 14, lock ? null : C.ink, true); x.lineLimit = 4; return w; }
-  const t = s.today, n = s.tomorrow;
+  const t = s.today, week = s.week || [], due = contractLine(s);
   if (family === &quot;accessoryInline&quot;) { text(w, headline(t) + (t.short ? &quot; · 부족 &quot; + t.short : &quot;&quot;), 12); return w; }
   if (family === &quot;accessoryCircular&quot;) { w.addAccessoryWidgetBackground = true; const a = text(w, t.checked ? &quot;출근&quot; : &quot;배정&quot;, 11); a.centerAlignText(); const b = text(w, t.checked ? t.work : t.total, 20, null, true); b.centerAlignText(); return w; }
-  if (lock) { text(w, label(t.date) + &quot; &quot; + headline(t), 14, null, true); text(w, [detail(t), t.short ? &quot;부족 &quot; + t.short : &quot;&quot;].filter(Boolean).join(&quot; · &quot;) || &quot; &quot;, 12); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s), 12); else if (s.me) text(w, &quot;나: &quot; + s.me.now, 12); return w; }
+  if (lock) { text(w, label(t.date) + &quot; &quot; + headline(t), 14, null, true); text(w, [detail(t), t.short ? &quot;부족 &quot; + t.short : &quot;&quot;].filter(Boolean).join(&quot; · &quot;) || &quot; &quot;, 12); if (due) text(w, &quot;계약 만료 &quot; + due, 12); else if (s.me) text(w, &quot;나: &quot; + s.me.now, 12); return w; }
 
-  const stamp = (s.old ? &quot;연결 안 됨 · &quot; : &quot;&quot;) + hhmm(s.at) + &quot; 기준&quot;;
+  const stamp = s.old ? &quot;연결 안 됨 &quot; + hhmm(s.at) : hhmm(s.at), top = row(w); text(top, label(t.date), 13, C.ink, true); top.addSpacer(); text(top, stamp, 10, s.old ? C.warn : C.sub);
   if (family !== &quot;medium&quot; &amp;&amp; family !== &quot;large&quot;) {
-    text(w, label(t.date), 13, C.sub, true); w.addSpacer(3);
-    text(w, headline(t), 25, C.ink, true);
-    text(w, detail(t) || &quot; &quot;, 13, t.checked ? (t.absent ? C.bad : t.late ? C.warn : C.ok) : C.warn);
-    text(w, shortText(t) || &quot; &quot;, 13, t.short ? C.bad : C.sub, t.short &gt; 0);
-    w.addSpacer(); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s), 12, C.bad, true); else if (s.me) text(w, &quot;나: &quot; + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
+    w.addSpacer(); todayBox(w, t, 112); w.addSpacer();
+    if (due) text(w, &quot;계약 만료 &quot; + due, 11, C.bad, true); else text(w, s.me ? &quot;나: &quot; + s.me.now : &quot; &quot;, 11, C.sub);
+    return w;
   }
-  const row = w.addStack(); row.layoutHorizontally(); row.spacing = 14;
-  const col = (title, d) =&gt; {
-    const c = row.addStack(); c.layoutVertically(); c.spacing = 2;
-    text(c, title + &quot; &quot; + label(d.date), 13, C.sub, true); text(c, headline(d), 24, C.ink, true);
-    text(c, (d.date === t.date &amp;&amp; detail(d)) || &quot; &quot;, 13, d.checked ? (d.absent ? C.bad : d.late ? C.warn : C.ok) : C.warn);
-    text(c, shortText(d) || &quot; &quot;, 13, d.short ? C.bad : C.sub, d.short &gt; 0);
-  };
-  col(&quot;오늘&quot;, t); row.addSpacer(); col(&quot;내일&quot;, n); row.addSpacer();
-  w.addSpacer(); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s) + &quot;명&quot;, 13, C.bad, true);
-  const f = w.addStack(); f.layoutHorizontally(); f.bottomAlignContent();
-  if (s.me) text(f, &quot;나: &quot; + s.me.now + (s.me.next ? &quot; · 다음 근무 &quot; + s.me.next : &quot;&quot;), 13, C.ink, true);
-  f.addSpacer(); text(f, stamp, 10, C.sub);
-  return w;
+  const big = family === &quot;large&quot;, gap = Device.screenSize().width &lt; 380 ? 4 : 6; if (big) w.addSpacer(14); else w.addSpacer();
+  const mid = row(w, 14), left = column(mid); left.size = new Size(104, 0); todayBox(left, t, 100); mid.addSpacer();
+  if (!big) {                                                                    // 중간: 내일부터 5일 (화면이 아주 작은 폰은 4일)
+    for (const d of week.slice(0, Device.screenSize().width &lt; 350 ? 4 : 5)) {
+      const c = column(mid, 3); c.size = new Size(29, 66); c.cornerRadius = 8; c.backgroundColor = C.line; c.setPadding(7, 0, 7, 0); c.url = SITE + &quot;#calendar&quot;;
+      const put = (x, size, color) =&gt; { const r = row(c); r.addSpacer(); text(r, x, size, color, true); r.addSpacer(); };
+      put(wday(d.date), 11, dow(d.date) === 0 ? C.bad : C.sub); put(d.total || &quot;–&quot;, 17, d.total ? C.ink : C.sub); put(d.short ? &quot;-&quot; + d.short : d.total ? &quot;●&quot; : &quot; &quot;, d.short ? 11 : 8, d.short ? C.bad : C.ok);
+    }
+    mid.spacing = 5;
+  } else {                                                                       // 큰: 내 출결
+    const me = column(mid, 4); if (s.me) { text(me, &quot;내 출결&quot;, 12, C.sub, true); text(me, s.me.now, 20, C.ink, true); text(me, &quot;이 달 근무 &quot; + s.me.month + &quot;일&quot;, 12, C.sub); text(me, s.me.next ? &quot;다음 &quot; + s.me.next : &quot;다음 근무 없음&quot;, 12, C.sub); } mid.addSpacer();
+    w.addSpacer(gap * 2);
+    for (const d of week) {
+      const line = w.addStack(); line.size = new Size(0, 1); line.backgroundColor = C.line; line.addSpacer(); w.addSpacer(gap);
+      const r = row(w), [word, color] = state(d); r.url = SITE + &quot;#calendar&quot;; text(r, (d === week[0] ? &quot;내일 &quot; : &quot;&quot;) + label(d.date), 13, C.ink, true); r.addSpacer(); text(r, d.total ? d.total + (d.need ? &quot; / &quot; + d.need : &quot;&quot;) + &quot;명&quot; : &quot; &quot;, 13, C.sub); r.addSpacer(10); text(r, word, 13, color, true); w.addSpacer(gap);
+    }
+  }
+  w.addSpacer(); const f = row(w);
+  if (due) text(f, &quot;계약 만료 &quot; + due + &quot;명&quot;, 12, C.bad, true); else if (s.me &amp;&amp; !big) text(f, &quot;나: &quot; + s.me.now + (s.me.next ? &quot; · 다음 근무 &quot; + s.me.next : &quot;&quot;), 12, C.sub);
+  f.addSpacer(); return w;
 }
 
 /* ---------- 앱에서 직접 실행했을 때 ---------- */
@@ -155,19 +178,20 @@ async function askLogin() {
 async function menu() {
   if (!saved() &amp;&amp; !(await askLogin())) return;
   const a = new Alert(); a.title = &quot;출근표 위젯&quot;; a.message = &quot;로그인되어 있습니다. 홈 화면에 Scriptable 위젯을 추가하고 이 스크립트를 고르세요.&quot;;
-  a.addAction(&quot;작은 위젯 미리보기&quot;); a.addAction(&quot;중간 위젯 미리보기&quot;); a.addAction(&quot;다시 로그인&quot;); a.addAction(&quot;계약 만료 알림 켜기&quot;); a.addDestructiveAction(&quot;로그아웃&quot;); a.addCancelAction(&quot;닫기&quot;);
+  a.addAction(&quot;작은 위젯 미리보기&quot;); a.addAction(&quot;중간 위젯 미리보기&quot;); a.addAction(&quot;큰 위젯 미리보기&quot;); a.addAction(&quot;다시 로그인&quot;); a.addAction(&quot;계약 만료 알림 켜기&quot;); a.addDestructiveAction(&quot;로그아웃&quot;); a.addCancelAction(&quot;닫기&quot;);
   const i = await a.presentAlert();
   if (i === 0) await build(await getData(), &quot;small&quot;).presentSmall();
   if (i === 1) await build(await getData(), &quot;medium&quot;).presentMedium();
-  if (i === 2 &amp;&amp; (await askLogin())) await say(&quot;로그인했습니다&quot;, &quot;위젯은 잠시 뒤 새로 고쳐집니다.&quot;);
-  if (i === 3) { try { const n = await setAlarms(await load()); await say(&quot;알림을 예약했습니다&quot;, (n ? &quot;앞으로 45일 안에 &quot; + n + &quot;번 울립니다. &quot; : &quot;45일 안에 만료되는 계약이 없습니다. &quot;) + &quot;알릴 날과 시각은 프로그램의 계약일 관리에서 바꿉니다. 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다.&quot;); } catch (e) { await say(&quot;알림을 예약하지 못했습니다&quot;, &quot;아이폰 설정 &gt; 알림 &gt; Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요.&quot;); } }
-  if (i === 4) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
+  if (i === 2) await build(await getData(), &quot;large&quot;).presentLarge();
+  if (i === 3 &amp;&amp; (await askLogin())) await say(&quot;로그인했습니다&quot;, &quot;위젯은 잠시 뒤 새로 고쳐집니다.&quot;);
+  if (i === 4) { try { const n = await setAlarms(await load()); await say(&quot;알림을 예약했습니다&quot;, (n ? &quot;앞으로 45일 안에 &quot; + n + &quot;번 울립니다. &quot; : &quot;45일 안에 만료되는 계약이 없습니다. &quot;) + &quot;알릴 날과 시각은 프로그램의 계약일 관리에서 바꿉니다. 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다.&quot;); } catch (e) { await say(&quot;알림을 예약하지 못했습니다&quot;, &quot;아이폰 설정 &gt; 알림 &gt; Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요.&quot;); } }
+  if (i === 5) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
 }
 if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
 Script.complete();
 </textarea>
 <h2>3. 붙여넣고 로그인</h2><ol><li>Scriptable을 열고 오른쪽 위 <b>+</b>를 누릅니다.</li><li>빈 화면에 <b>붙여넣기</b> 합니다.</li><li>위쪽 제목을 눌러 이름을 <b>출근표</b>로 바꿉니다.</li><li>오른쪽 아래 <b>▶</b>를 누르고, 근무관리 연동에 쓰는 이메일과 비밀번호로 로그인합니다.</li></ol>
-<h2>4. 홈 화면에 추가</h2><ol><li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가</b>를 누릅니다.</li><li><b>Scriptable</b>을 찾아 작은 크기나 중간 크기를 추가합니다.</li><li>추가한 위젯을 길게 누르고 <b>위젯 편집</b> → Script에서 <b>출근표</b>를 고릅니다.</li></ol>
+<h2>4. 홈 화면에 추가</h2><ol><li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가</b>를 누릅니다.</li><li><b>Scriptable</b>을 찾아 크기를 골라 추가합니다. 작은 크기는 오늘, 중간 크기는 앞으로 5일, 큰 크기는 앞으로 6일과 내 출결까지 나옵니다.</li><li>추가한 위젯을 길게 누르고 <b>위젯 편집</b> → Script에서 <b>출근표</b>를 고릅니다.</li></ol>
 <h2>5. 계약 만료 알림 켜기</h2><ol><li>Scriptable에서 <b>출근표</b>를 눌러 실행하고 <b>계약 만료 알림 켜기</b>를 누릅니다.</li><li>알림 허용을 물으면 <b>허용</b>을 누릅니다. 알릴 날과 시각은 프로그램의 <b>인원 관리 → 계약일 관리</b>에서 정합니다.</li></ol>
 <h2>이미 위젯을 쓰고 있다면</h2><p>코드를 다시 복사한 뒤, Scriptable에서 <b>출근표</b> 오른쪽 위 <b>…</b>를 눌러 기존 코드를 전부 지우고 붙여넣으세요. 로그인은 유지됩니다.</p>
 <p class="s">위젯은 아이폰이 정한 때에 새로 고쳐지므로 15분 이상 늦을 수 있습니다. 비밀번호는 저장하지 않으며 로그인 정보는 아이폰 키체인에만 보관합니다.</p>
