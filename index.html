@@ -9,8 +9,8 @@
 <link rel="icon" href="favicon.ico" sizes="16x16">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
-<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-<link rel="manifest" href="site.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=2">
+<link rel="manifest" href="site.webmanifest?v=2">
 <meta name="apple-mobile-web-app-title" content="출근표">
 <meta name="theme-color" content="#FFE4DA">
 <style id="app-style">
@@ -2104,6 +2104,8 @@ function closeStream() { if (syncUi.stream) syncUi.stream.es.close(); syncUi.str
 function syncForget() { closeStream(); syncUi.token = null; syncUi.later = false; safeStorage.del(SYNC_KEY); setSync(''); }
 function startSync() {
   if (!SYNC) return;
+  const keep = () => { if (syncOn() && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); };   // 브라우저가 로그인·데이터를 임의로 비우지 않도록 요청
+  keep(); syncUi.keep = keep;
   const wake = () => { if (document.visibilityState === 'visible' && syncOn()) syncNow(); };
   document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake); window.addEventListener('online', wake);
   window.addEventListener('offline', () => { if (syncOn()) setSync('offline'); });
@@ -2128,7 +2130,7 @@ function syncPanel() {
   if (!SYNC || demoMode) return '';
   const m = syncMeta();
   return html`<section class="panel sync-panel" id="sync-panel"><div class="panel-head"><h2>PC · 휴대폰 실시간 연동</h2></div>${m ? html`<div id="sync-now">${syncStatusView()}</div><p>${m.email}</p>${syncUi.status === 'login' && syncForm(m.email)}<div class="row end"><button type="button" class="btn" data-act="sync-logout">이 기기 연동 끄기</button><button type="button" class="btn" data-act="sync-run">지금 맞추기</button></div>`
-    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다.</p>${syncForm()}`}<p class="muted">전화번호·생년월일·성별은 올리지 않고 입력한 기기에만 둡니다. 이름, 근무표, 출결, 경고 기록은 연동됩니다.</p></section>`;
+    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다. 로그인은 기기마다 한 번만 하면 유지됩니다. 아이폰은 사파리와 홈 화면 아이콘이 따로라서 <b>홈 화면 아이콘으로 열어</b> 로그인하세요.</p>${syncForm()}`}<p class="muted">전화번호·생년월일·성별은 올리지 않고 입력한 기기에만 둡니다. 이름, 근무표, 출결, 경고 기록은 연동됩니다.</p></section>`;
 }
 on('sync-open', () => { if (syncUi.status === 'conflict') { syncUi.later = false; syncNow(); } else go('backup'); });
 on('sync-run', () => { syncUi.later = false; syncNow(); });
@@ -2140,7 +2142,7 @@ on('sync-login', async (el) => {
     const r = await syncFetch(authUrl('accounts:signInWithPassword'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, returnSecureToken: true }) });
     const old = syncMeta(), keep = old && old.uid === r.localId;
     if (!saveMeta(keep ? { ...old, email, refresh: r.refreshToken } : { uid: r.localId, email, refresh: r.refreshToken, rev: 0, first: true, dirty: false, seq: 0, pending: null })) throw new SyncError('STORAGE');
-    syncUi.token = { id: r.idToken, uid: r.localId, until: Date.now() + (r.expiresIn - 300) * 1000 }; syncUi.later = false; syncUi.last = null; setSync('busy'); render(); syncNow();
+    syncUi.token = { id: r.idToken, uid: r.localId, until: Date.now() + (r.expiresIn - 300) * 1000 }; syncUi.later = false; syncUi.last = null; setSync('busy'); render(); syncNow(); if (syncUi.keep) syncUi.keep();
   } catch (e) {
     const t = /INVALID_LOGIN|EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_EMAIL/.test(e.code) ? '이메일이나 비밀번호가 맞지 않습니다.' : /TOO_MANY/.test(e.code) ? '여러 번 틀려 잠시 막혔습니다. 몇 분 뒤에 다시 해 보세요.' : e.code === 'OFFLINE' ? '서버에 연결하지 못했습니다. 인터넷을 확인하세요.' : '로그인하지 못했습니다: ' + e.code;
     if ($('sy-msg')) $('sy-msg').textContent = t; el.disabled = false;
