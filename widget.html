@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<title>출근표 아이폰 위젯</title><link rel="icon" href="favicon-32x32.png">
+<style>body{margin:0 auto;max-width:620px;padding:22px 18px 60px;color:#18212f;font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px}p,ol{margin:6px 0}ol{padding-left:22px}li{margin:7px 0}button{font:inherit;font-weight:700;width:100%;min-height:52px;border:0;border-radius:8px;background:#1f5fd0;color:#fff;margin:10px 0 4px}textarea{width:100%;box-sizing:border-box;height:130px;font:12px/1.45 ui-monospace,monospace;color:#56627a;border:1px solid #cfd7e2;border-radius:8px;padding:10px}a{color:#1f5fd0}#m{min-height:24px;color:#17784a;font-weight:600}.s{color:#56627a;font-size:14px}</style></head><body>
+<h1>출근표 아이폰 위젯</h1><p class="s">오늘·내일 인원과 내 출결을 홈 화면에서 봅니다. 직원 이름은 나오지 않습니다.</p>
+<h2>1. 앱 설치</h2><p><a href="https://apps.apple.com/app/scriptable/id1405459188">App Store에서 Scriptable 받기</a> (무료)</p>
+<h2>2. 코드 복사</h2><button type="button" id="b">위젯 코드 복사</button><p id="m" role="status"></p><textarea id="t" readonly aria-label="위젯 코드" spellcheck="false">// 물류센터 출근표 위젯 (Scriptable 앱용)
+// 처음 한 번은 Scriptable 앱에서 실행해 로그인하세요. 비밀번호는 저장하지 않습니다.
+const API_KEY = &quot;AIzaSyAMqd8TRbR8ASNvrBhf6qexXyTEFQEOZeE&quot;;
+const DB = &quot;https://jeongral3-13b02-default-rtdb.asia-southeast1.firebasedatabase.app&quot;;
+const SITE = &quot;https://solhan77-cmd.github.io/work-schedule/&quot;;
+const AUTH = &quot;https://identitytoolkit.googleapis.com&quot;, TOKEN = &quot;https://securetoken.googleapis.com&quot;, DB_QUERY = &quot;&quot;;
+const KEY = &quot;work-schedule-login&quot;;
+
+const C = {
+  bg: Color.dynamic(new Color(&quot;#FFF6F1&quot;), new Color(&quot;#1E2430&quot;)), ink: Color.dynamic(new Color(&quot;#18212F&quot;), new Color(&quot;#F3F5F9&quot;)),
+  sub: Color.dynamic(new Color(&quot;#6A7488&quot;), new Color(&quot;#A3AEC2&quot;)), ok: Color.dynamic(new Color(&quot;#17784A&quot;), new Color(&quot;#5BD69A&quot;)),
+  warn: Color.dynamic(new Color(&quot;#A85B00&quot;), new Color(&quot;#FFB454&quot;)), bad: Color.dynamic(new Color(&quot;#C62F2F&quot;), new Color(&quot;#FF8078&quot;)),
+};
+
+/* ---------- 서버 ---------- */
+async function call(url, method, headers, body) {
+  const r = new Request(url); r.method = method; r.timeoutInterval = 15;
+  if (headers) r.headers = headers;
+  if (body) r.body = body;
+  const j = await r.loadJSON();
+  if (j &amp;&amp; j.error) throw new Error(j.error.message || String(j.error));
+  return j;
+}
+const saved = () =&gt; { try { return Keychain.contains(KEY) ? JSON.parse(Keychain.get(KEY)) : null; } catch (e) { return null; } };
+async function login(email, password) {
+  const r = await call(AUTH + &quot;/v1/accounts:signInWithPassword?key=&quot; + API_KEY, &quot;POST&quot;, { &quot;Content-Type&quot;: &quot;application/json&quot; }, JSON.stringify({ email, password, returnSecureToken: true }));
+  Keychain.set(KEY, JSON.stringify({ uid: r.localId, refresh: r.refreshToken }));
+}
+async function load() {
+  const m = saved(); if (!m) throw new Error(&quot;LOGIN&quot;);
+  const t = await call(TOKEN + &quot;/v1/token?key=&quot; + API_KEY, &quot;POST&quot;, { &quot;Content-Type&quot;: &quot;application/x-www-form-urlencoded&quot; }, &quot;grant_type=refresh_token&amp;refresh_token=&quot; + encodeURIComponent(m.refresh));
+  const doc = await call(DB + &quot;/users/&quot; + encodeURIComponent(m.uid) + &quot;.json?auth=&quot; + encodeURIComponent(t.id_token) + DB_QUERY, &quot;GET&quot;);
+  if (!doc || !doc.data) throw new Error(&quot;EMPTY&quot;);
+  return JSON.parse(doc.data);
+}
+
+/* ---------- 계산 (이름은 남기지 않고 숫자만) ---------- */
+const day = (n) =&gt; new Date(Date.now() + 9 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);   // 한국 날짜
+const dow = (k) =&gt; new Date(k + &quot;T00:00:00Z&quot;).getUTCDay();
+const label = (k) =&gt; Number(k.slice(5, 7)) + &quot;/&quot; + Number(k.slice(8)) + &quot; (&quot; + &quot;일월화수목금토&quot;[dow(k)] + &quot;)&quot;;
+function isOff(p, k) {
+  if ((p.offDates || []).includes(k)) return true;
+  let hit = null; for (const r of p.offRules || []) if (r.from &lt;= k &amp;&amp; (!hit || r.from &gt;= hit.from)) hit = r;
+  return Boolean(hit) &amp;&amp; hit.days.includes(dow(k)) &amp;&amp; !(p.workDates || []).includes(k);
+}
+function summary(st) {
+  const roster = (k) =&gt; ((st.days[k] || {}).roster || []).map((e) =&gt; (typeof e === &quot;number&quot; ? st.dict[e] : e));
+  const info = (k) =&gt; {
+    const d = st.days[k], r = roster(k), n = (a) =&gt; r.filter((e) =&gt; e.att === a).length, work = r.length - n(&quot;absent&quot;);
+    return { date: k, exists: Boolean(d), total: r.length, work, late: n(&quot;late&quot;), absent: n(&quot;absent&quot;), checked: r.some((e) =&gt; e.att), short: d &amp;&amp; d.need != null ? Math.max(0, d.need - work) : 0 };
+  };
+  const today = day(0), id = st.settings.adminId, p = st.people.find((x) =&gt; x.id === id &amp;&amp; x.active); let me = null;
+  if (p) {
+    const e = roster(today).find((x) =&gt; x.id === id);
+    const next = Object.keys(st.days).sort().find((k) =&gt; k &gt; today &amp;&amp; roster(k).some((x) =&gt; x.id === id));
+    me = { now: e ? ({ absent: &quot;결근&quot;, late: &quot;지각&quot;, ok: &quot;출근&quot; }[e.att] || &quot;출근 예정&quot;) : isOff(p, today) ? &quot;휴무&quot; : &quot;근무 없음&quot;, next: next ? label(next) : &quot;&quot; };
+  }
+  return { today: info(today), tomorrow: info(day(1)), me, at: Date.now() };
+}
+
+/* ---------- 인터넷이 안 되면 마지막 숫자를 보여 준다 ---------- */
+const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), &quot;work-schedule-widget.json&quot;);
+async function getData() {
+  try { const s = summary(await load()); fm.writeString(FILE, JSON.stringify(s)); return s; } catch (e) {
+    const m = String(e.message || e);
+    if (/^LOGIN|TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(m)) return { error: &quot;Scriptable 앱에서 이 스크립트를 눌러 로그인하세요&quot; };
+    if (m === &quot;EMPTY&quot;) return { error: &quot;아직 연동된 근무표가 없습니다&quot; };
+    try { const s = JSON.parse(fm.readString(FILE)); if (s.today.date === day(0)) return { ...s, old: true }; } catch (x) { /* 저장된 숫자 없음 */ }
+    return { error: &quot;근무표를 불러오지 못했습니다&quot; };
+  }
+}
+
+/* ---------- 화면 ---------- */
+function text(box, t, size, color, bold) {
+  const x = box.addText(String(t)); x.font = bold ? Font.boldSystemFont(size) : Font.systemFont(size);
+  if (color) x.textColor = color;
+  x.lineLimit = 1; x.minimumScaleFactor = 0.6; return x;
+}
+const headline = (d) =&gt; (!d.exists || !d.total ? &quot;배정 없음&quot; : d.checked ? &quot;출근 &quot; + d.work + &quot;명&quot; : &quot;배정 &quot; + d.total + &quot;명&quot;);
+const detail = (d) =&gt; (!d.total ? &quot;&quot; : d.checked ? &quot;지각 &quot; + d.late + &quot; · 결근 &quot; + d.absent : &quot;출근 체크 전&quot;);
+const shortText = (d) =&gt; (d.exists ? (d.short ? &quot;부족 &quot; + d.short + &quot;명&quot; : &quot;부족 없음&quot;) : &quot;&quot;);
+const hhmm = (t) =&gt; new Date(t + 9 * 3600e3).toISOString().slice(11, 16);
+function build(s, family) {
+  const w = new ListWidget(); w.url = SITE; w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
+  const lock = String(family || &quot;&quot;).startsWith(&quot;accessory&quot;);
+  if (!lock) { w.backgroundColor = C.bg; w.setPadding(14, 15, 12, 15); }
+  if (s.error) { const x = text(w, lock ? &quot;출근표 확인 필요&quot; : s.error, lock ? 12 : 14, lock ? null : C.ink, true); x.lineLimit = 4; return w; }
+  const t = s.today, n = s.tomorrow;
+  if (family === &quot;accessoryInline&quot;) { text(w, headline(t) + (t.short ? &quot; · 부족 &quot; + t.short : &quot;&quot;), 12); return w; }
+  if (family === &quot;accessoryCircular&quot;) { w.addAccessoryWidgetBackground = true; const a = text(w, t.checked ? &quot;출근&quot; : &quot;배정&quot;, 11); a.centerAlignText(); const b = text(w, t.checked ? t.work : t.total, 20, null, true); b.centerAlignText(); return w; }
+  if (lock) { text(w, label(t.date) + &quot; &quot; + headline(t), 14, null, true); text(w, [detail(t), t.short ? &quot;부족 &quot; + t.short : &quot;&quot;].filter(Boolean).join(&quot; · &quot;) || &quot; &quot;, 12); if (s.me) text(w, &quot;나: &quot; + s.me.now, 12); return w; }
+
+  const stamp = (s.old ? &quot;연결 안 됨 · &quot; : &quot;&quot;) + hhmm(s.at) + &quot; 기준&quot;;
+  if (family !== &quot;medium&quot; &amp;&amp; family !== &quot;large&quot;) {
+    text(w, label(t.date), 13, C.sub, true); w.addSpacer(3);
+    text(w, headline(t), 25, C.ink, true);
+    text(w, detail(t) || &quot; &quot;, 13, t.checked ? (t.absent ? C.bad : t.late ? C.warn : C.ok) : C.warn);
+    text(w, shortText(t) || &quot; &quot;, 13, t.short ? C.bad : C.sub, t.short &gt; 0);
+    w.addSpacer(); if (s.me) text(w, &quot;나: &quot; + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
+  }
+  const row = w.addStack(); row.layoutHorizontally(); row.spacing = 14;
+  const col = (title, d) =&gt; {
+    const c = row.addStack(); c.layoutVertically(); c.spacing = 2;
+    text(c, title + &quot; &quot; + label(d.date), 13, C.sub, true); text(c, headline(d), 24, C.ink, true);
+    text(c, (d.date === t.date &amp;&amp; detail(d)) || &quot; &quot;, 13, d.checked ? (d.absent ? C.bad : d.late ? C.warn : C.ok) : C.warn);
+    text(c, shortText(d) || &quot; &quot;, 13, d.short ? C.bad : C.sub, d.short &gt; 0);
+  };
+  col(&quot;오늘&quot;, t); row.addSpacer(); col(&quot;내일&quot;, n); row.addSpacer();
+  w.addSpacer();
+  const f = w.addStack(); f.layoutHorizontally(); f.bottomAlignContent();
+  if (s.me) text(f, &quot;나: &quot; + s.me.now + (s.me.next ? &quot; · 다음 근무 &quot; + s.me.next : &quot;&quot;), 13, C.ink, true);
+  f.addSpacer(); text(f, stamp, 10, C.sub);
+  return w;
+}
+
+/* ---------- 앱에서 직접 실행했을 때 ---------- */
+async function say(title, message) { const a = new Alert(); a.title = title; a.message = message; a.addAction(&quot;확인&quot;); await a.presentAlert(); }
+async function askLogin() {
+  for (;;) {
+    const a = new Alert(); a.title = &quot;출근표 로그인&quot;; a.message = &quot;근무관리 연동에 쓰는 이메일과 비밀번호를 넣으세요.&quot;;
+    a.addTextField(&quot;이메일&quot;, &quot;&quot;); a.addSecureTextField(&quot;비밀번호&quot;, &quot;&quot;); a.addAction(&quot;로그인&quot;); a.addCancelAction(&quot;취소&quot;);
+    if ((await a.presentAlert()) === -1) return false;
+    try { await login(a.textFieldValue(0).trim(), a.textFieldValue(1)); return true; } catch (e) {
+      const m = String(e.message || e);
+      await say(&quot;로그인하지 못했습니다&quot;, /INVALID|EMAIL|MISSING/.test(m) ? &quot;이메일이나 비밀번호가 맞지 않습니다.&quot; : /TOO_MANY/.test(m) ? &quot;여러 번 틀려 잠시 막혔습니다. 몇 분 뒤에 다시 해 보세요.&quot; : &quot;인터넷 연결을 확인하세요.&quot;);
+    }
+  }
+}
+async function menu() {
+  if (!saved() &amp;&amp; !(await askLogin())) return;
+  const a = new Alert(); a.title = &quot;출근표 위젯&quot;; a.message = &quot;로그인되어 있습니다. 홈 화면에 Scriptable 위젯을 추가하고 이 스크립트를 고르세요.&quot;;
+  a.addAction(&quot;작은 위젯 미리보기&quot;); a.addAction(&quot;중간 위젯 미리보기&quot;); a.addAction(&quot;다시 로그인&quot;); a.addDestructiveAction(&quot;로그아웃&quot;); a.addCancelAction(&quot;닫기&quot;);
+  const i = await a.presentAlert();
+  if (i === 0) await build(await getData(), &quot;small&quot;).presentSmall();
+  if (i === 1) await build(await getData(), &quot;medium&quot;).presentMedium();
+  if (i === 2 &amp;&amp; (await askLogin())) await say(&quot;로그인했습니다&quot;, &quot;위젯은 잠시 뒤 새로 고쳐집니다.&quot;);
+  if (i === 3) { if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
+}
+if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
+Script.complete();
+</textarea>
+<h2>3. 붙여넣고 로그인</h2><ol><li>Scriptable을 열고 오른쪽 위 <b>+</b>를 누릅니다.</li><li>빈 화면에 <b>붙여넣기</b> 합니다.</li><li>위쪽 제목을 눌러 이름을 <b>출근표</b>로 바꿉니다.</li><li>오른쪽 아래 <b>▶</b>를 누르고, 근무관리 연동에 쓰는 이메일과 비밀번호로 로그인합니다.</li></ol>
+<h2>4. 홈 화면에 추가</h2><ol><li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가</b>를 누릅니다.</li><li><b>Scriptable</b>을 찾아 작은 크기나 중간 크기를 추가합니다.</li><li>추가한 위젯을 길게 누르고 <b>위젯 편집</b> → Script에서 <b>출근표</b>를 고릅니다.</li></ol>
+<p class="s">위젯은 아이폰이 정한 때에 새로 고쳐지므로 15분 이상 늦을 수 있습니다. 비밀번호는 저장하지 않으며 로그인 정보는 아이폰 키체인에만 보관합니다.</p>
+<script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('t'),m=document.getElementById('m');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){t.focus();t.setSelectionRange(0,t.value.length);ok=document.execCommand('copy')}m.textContent=ok?'복사했습니다. Scriptable에 붙여넣으세요.':'자동 복사가 막혔습니다. 아래 칸을 길게 눌러 전체 선택 후 복사하세요.'}</script></body></html>
