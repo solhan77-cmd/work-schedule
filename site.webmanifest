@@ -1,16 +1,16 @@
 {
   "id": "./",
-  "name": "물류센터 출근표",
-  "short_name": "출근표",
+  "name": "물류센터 출결관리",
+  "short_name": "출결관리",
   "lang": "ko",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "theme_color": "#FFE4DA",
-  "background_color": "#FFE4DA",
+  "theme_color": "#FFFFFF",
+  "background_color": "#0D1015",
   "icons": [
-    { "src": "android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "android-chrome-192x192.png?v=3", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "android-chrome-512x512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512x512.png?v=3", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
