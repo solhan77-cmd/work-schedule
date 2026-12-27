@@ -205,6 +205,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 .hol{color:#c4544f;font-style:normal;font-size:12px;font-weight:500}.cell-top .hol{margin:0 auto 0 6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wd .hol{white-space:nowrap}
 @media(max-width:640px){.cell-top .hol{margin:0;font-size:10px;line-height:1.2;letter-spacing:-.06em;white-space:normal;overflow-wrap:anywhere}}
 @media print{.pr .hol{color:#b00020}}
+.pick-add{justify-content:center;border-style:dashed;color:var(--blue)}
 </style>
 <style id="print-page"></style>
 </head>
@@ -2232,14 +2233,14 @@ function offByMonth() {
 
 /* ============================================================
  * 문자 기본 문구: 직원 문자(person)·대타 문자(swap)는 늘 있고, 그 밖의 종류는 이름을 붙여 추가한다(notice.smsMore).
- * 문자 버튼은 문자 앱에 글을 채워 주기만 한다. 추가한 종류가 있으면 먼저 어떤 문자를 보낼지 고른다.
+ * 문자 버튼은 문자 앱에 글을 채워 주기만 한다. 문자 버튼을 누르면 늘 어떤 문자를 보낼지 먼저 고른다.
  * ============================================================ */
 let smsUi = null, pickUi = null;
 const SMS_FIXED = [['person', '직원 문자', 'smsPerson'], ['swap', '대타 문자', 'smsSwap']];
 function nextWork(id) { const k = Object.keys(state.days).filter((d) => d >= today && state.days[d].roster.some((e) => e.id === id && e.att !== 'absent')).sort()[0]; return k ? dayLabel(k) : '예정 없음'; }
 /** 이 달에 남은 근무일 */
 function leftDays(id) { const l = Object.keys(state.days).filter((d) => d >= today && d.startsWith(today.slice(0, 7)) && state.days[d].roster.some((e) => e.id === id && e.att !== 'absent')).sort(); return l.length ? `${+today.slice(5, 7)}월 ` + l.map((d) => `${+d.slice(8)}일(${WEEK[dow(d)]})`).join(', ') : '예정 없음'; }
-const smsText = (p, date, body) => buildSms(body || (date ? state.notice.smsSwap : state.notice.smsPerson), { 이름: p.name, 센터이름: state.settings.centerName, 날짜: date ? dayLabel(date) : nextWork(p.id), 오늘: dayLabel(today), 다음근무: nextWork(p.id), 남은근무일: leftDays(p.id) });
+const smsText = (p, date, body) => buildSms(body || (date ? state.notice.smsSwap : state.notice.smsPerson), { 이름: p.name, 센터이름: state.settings.centerName, 날짜: date ? dayLabel(date) : '○월 ○일', 오늘: dayLabel(today), 다음근무: nextWork(p.id), 남은근무일: leftDays(p.id) });
 const smsHref = (p, text) => `sms:${telOf(p)}?&body=${encodeURIComponent(text)}`;
 const smsList = () => [...SMS_FIXED.map(([id, name, key]) => ({ id, name, body: state.notice[key] })), ...state.notice.smsMore];
 const smsSame = (a) => JSON.stringify(a.map((x) => [x.id, x.name, x.body])), smsDirty = () => smsSame(smsUi.list) !== smsSame(smsList());
@@ -2249,7 +2250,7 @@ on('sms-open', (el) => {
   smsUi = { tab: el.dataset.v || 'person', list: smsList().map((x) => ({ ...x })) };
   openModal({ id: 'sms', title: '문자 기본 문구', body: '', foot: '', onClose: () => { smsUi = null; },
     beforeClose: async () => !smsDirty() || Boolean(await ask('저장하지 않은 문구가 있어요', '바꾼 문구를 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])) });
-  drawSms();
+  drawSms(); if (el.dataset.add) addSms();
 });
 function drawSms() {
   const c = smsCur(), fixed = smsFixed(c.id); smsUi.tab = c.id;
@@ -2262,7 +2263,8 @@ ${!fixed && html`<label class="sms-name">문자 이름<input id="sms-name" data-
 }
 function drawSmsPreview() { const p = activePeople(state)[0] || { id: '', name: '홍길동' }, c = smsCur(); $('sms-preview').textContent = c.body.trim() ? smsText(p, c.id === 'swap' ? addDays(today, 1) : null, c.body) : ''; }
 on('sms-tab', (el) => { smsUi.tab = el.dataset.v; drawSms(); });
-on('sms-add', () => { const x = { id: newId('m'), name: '', body: '{이름}님, 안녕하세요. {센터이름}입니다.\n' }; smsUi.list.push(x); smsUi.tab = x.id; drawSms(); $('sms-name').focus(); });
+function addSms() { const x = { id: newId('m'), name: '', body: '{이름}님, 안녕하세요. {센터이름}입니다.\n' }; smsUi.list.push(x); smsUi.tab = x.id; drawSms(); $('sms-name').focus(); }
+on('sms-add', addSms);
 on('sms-del', async () => {
   const c = smsCur(); if ((c.name.trim() || state.notice.smsMore.some((x) => x.id === c.id)) && !(await ask('문자 삭제', `'${c.name.trim() || '이름 없음'}' 문자를 목록에서 뺄까요? 문구 저장을 눌러야 완전히 삭제됩니다.`, [{ label: '삭제', value: true, kind: 'danger' }]))) return;
   smsUi.list = smsUi.list.filter((x) => x.id !== c.id); smsUi.tab = 'person'; drawSms();
@@ -2289,8 +2291,8 @@ on('sms-pick', (el) => {
   pickUi = { id: p.id, date: el.dataset.date || null }; openModal({ id: 'smspick', title: `${p.name} 님에게 보낼 문자`, body: '', foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span><button type="button" class="btn" data-act="sms-open" data-v="${pickUi.date ? 'swap' : 'person'}" data-key="pick-edit">문자 문구 바꾸기</button>`, onClose: () => { pickUi = null; } }); drawPick();
 });
 function drawPick() {
-  const p = personOf(state, pickUi.id), list = smsList().filter((x) => pickUi.date || x.id !== 'swap').sort((a, b) => (b.id === 'swap') - (a.id === 'swap'));
-  fill('smspick-body', html`<p class="help">고르면 문자 앱에 글이 채워집니다. 보내기는 문자 앱에서 직접 누르세요.</p><div class="sms-pick">${list.map((x) => { const t = smsText(p, pickUi.date, x.body); return html`<a href="${smsHref(p, t)}" data-act="sms-go" data-key="go-${x.id}"><b>${x.name}</b><span>${t}</span></a>`; })}</div>`);
+  const p = personOf(state, pickUi.id), list = smsList().sort((a, b) => (pickUi.date ? (b.id === 'swap') - (a.id === 'swap') : (a.id === 'swap') - (b.id === 'swap')));
+  fill('smspick-body', html`<p class="help">고르면 문자 앱에 글이 채워집니다. 보내기는 문자 앱에서 직접 누르세요.</p><div class="sms-pick">${list.map((x) => { const t = smsText(p, pickUi.date, x.body), blank = !pickUi.date && x.body.includes('{날짜}'); return html`<a href="${smsHref(p, t)}" data-act="sms-go" data-key="go-${x.id}"><b>${x.name}</b><span>${t}</span>${blank && html`<small class="muted">날짜는 문자 앱에서 적어 주세요.</small>`}</a>`; })}${state.notice.smsMore.length < SMS_MAX && html`<button type="button" class="btn pick-add" data-act="sms-open" data-add="1" data-key="pick-add">${icon('plus')}새 문자 종류 추가</button>`}</div>`);
 }
 on('sms-go', () => { setTimeout(() => closeModal('smspick', true), 300); });        // 문자 앱으로 넘어간 뒤 창을 닫는다
 
@@ -2747,7 +2749,7 @@ onInput('slip-att', (el) => { sheet.att = el.checked; drawSheet(); openSlip(prin
 const telOf = (p) => { const d = p.phone.replace(/[^\d+]/g, ''); return d.replace(/\D/g, '').length >= 8 ? d : ''; };
 function callButtons(p, date) {
   const tel = telOf(p); if (!tel) return html`<span class="calls"><button type="button" class="btn small" data-act="phone-add" data-id="${p.id}" data-key="ph-${p.id}" aria-label="${p.name} 전화번호 넣기">번호 넣기</button></span>`;
-  const sms = state.notice.smsMore.length ? html`<button type="button" class="btn small" data-act="sms-pick" data-id="${p.id}" data-date="${date || ''}" data-key="sms-${p.id}" aria-label="${p.name} 문자 고르기">문자</button>` : html`<a class="btn small" href="${smsHref(p, smsText(p, date))}" data-key="sms-${p.id}" aria-label="${p.name} 문자 쓰기">문자</a>`;
+  const sms = html`<button type="button" class="btn small" data-act="sms-pick" data-id="${p.id}" data-date="${date || ''}" data-key="sms-${p.id}" aria-label="${p.name} 문자 고르기">문자</button>`;
   return html`<span class="calls"><a class="btn small" href="tel:${tel}" data-key="call-${p.id}" aria-label="${p.name} 전화 걸기" title="${p.phone}">전화</a>${sms}</span>`;
 }
 on('phone-add', (el) => {
