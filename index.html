@@ -145,6 +145,7 @@ button.cell.has-ot,button.cell.has-ot:hover{background:var(--ot-s)}.cell-ot{alig
 .unit{display:flex;align-items:center;gap:6px}.unit input{flex:1;min-width:0;text-align:right;font-variant-numeric:tabular-nums}.unit i{font-style:normal;color:var(--ink3);flex:none}.subl{display:block;color:var(--ink3);font-weight:400;font-size:12px;line-height:1.4}.rates{margin-top:12px}#pay-form[hidden],#payp [hidden]{display:none}#pay-form{margin-bottom:12px}.pay-sum{margin:12px 0}
 #payp section+section{margin-top:18px}#payp h3{margin-bottom:8px}#pp-kind{margin-bottom:10px}#pp-sum{margin-top:14px;border-top:1px solid var(--line)}.pay-lines{width:100%}.pay-lines th{text-align:left;font-weight:500}.pay-lines .total th,.pay-lines .total td{font-weight:700;font-size:16px;border-top:2px solid var(--ink)}
 .dp-date{justify-content:center;gap:10px;margin-bottom:8px}.dp-list{list-style:none;padding:0;margin:8px 0 0}.dp-list li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.dp-who{flex:1;min-width:0}.dp-list .unit input{width:104px;flex:none}.dp-paid{color:var(--ok);font-weight:700;white-space:nowrap}.dp-sum{color:var(--ink3);text-align:center}.pay-left{margin-bottom:10px}
+.sync-personal{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
 /* 모달 */
 .overlay{position:fixed;inset:0;background:rgba(20,30,48,.42);z-index:100;display:grid;place-items:center;padding:20px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(18,30,52,.2)}.modal.wide{width:min(780px,100%);height:calc(100dvh - 40px);max-height:920px}.modal.small{width:min(500px,100%)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:16px}.modal-body{padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;flex:1}.modal-foot{display:flex;gap:8px;padding:11px 18px;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end;align-items:center}.ask-msg{white-space:pre-line;margin-bottom:8px}.day-nav{display:flex;align-items:center;gap:4px}
@@ -200,7 +201,7 @@ const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 13;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 14;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, kakao: 50, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -266,7 +267,7 @@ const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
   notice: { body: DEFAULT_TEMPLATE, style: 0, personal: PERSONAL_TEMPLATE },
-  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, pay: blankPay() },
+  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, pay: blankPay(), syncPersonal: false },
   payroll: {},
 });
 const blankDay = () => ({ volume: null, chuteRaw: null, need: null, unavailable: [], roster: [], mode: 'auto', exceptions: [], offSnap: [], savedAt: null });
@@ -803,6 +804,7 @@ function sanitizeState(src) {
   }
   for (const t of Array.isArray(src.trash) ? src.trash : []) if (isObj(t) && isDate(t.date)) { try { st.trash.push({ id: okId(t.id) ? t.id : newId('t'), date: t.date, at: stamp(t.at), day: cleanDay(t.date, t.day) }); } catch { /* 손상된 보관 항목은 버림 */ } }
   if (isObj(src.notice)) { if (typeof src.notice.body === 'string' && src.notice.body.trim()) st.notice.body = src.notice.body.slice(0, 5000); if ([0, 1, 2].includes(src.notice.style)) st.notice.style = src.notice.style; if (typeof src.notice.personal === 'string' && src.notice.personal.trim()) st.notice.personal = src.notice.personal.slice(0, 5000); }
+  if (isObj(src.settings)) st.settings.syncPersonal = src.settings.syncPersonal === true;
   st.payroll = cleanPayroll(src.payroll); if (isObj(src.settings)) st.settings.pay = cleanPaySettings(src.settings.pay);
   if (isObj(src.settings)) st.settings.work = cleanShift(src.settings.work) || st.settings.work;
   if (isObj(src.settings) && isObj(src.settings.contractAlert)) { const a = src.settings.contractAlert; if (Array.isArray(a.days)) st.settings.contractAlert.days = CONTRACT_DAYS.filter((n) => a.days.includes(n)); if (isTime(a.time)) st.settings.contractAlert.time = a.time; }
@@ -854,7 +856,7 @@ function makeBackup(st, personal, now = new Date().toISOString()) {
   return { format: BACKUP_FORMAT, schemaVersion: SCHEMA_VERSION, appVersion: APP_VERSION, exportedAt: now, personal, counts: { people: data.people.length, days: Object.keys(data.days).length }, data };
 }
 /** 전화번호·생년월일·성별·표시명 제거 (기존 백업의 기본값과 동일) */
-function stripPersonal(st) { for (const p of st.people) { p.phone = ''; p.birth = ''; p.gender = ''; p.kakao = ''; } }
+function stripPersonal(st) { st.settings.syncPersonal = false; for (const p of st.people) { p.phone = ''; p.birth = ''; p.gender = ''; p.kakao = ''; } }
 
 /* ============================================================
  * 월급 계산: 근무일수 × 하루 수당 + 잔업 시간 × 잔업 수당 + 추가 − 세금·보험 − 기타 공제
@@ -2594,7 +2596,7 @@ function callButtons(p, date) {
 }
 on('phone-add', (el) => {
   const p = personOf(state, el.dataset.id); if (!p) return;
-  openModal({ id: 'phone', title: `${p.name} 전화번호`, body: html`<label>전화번호<input id="ph-in" type="tel" maxlength="${LIMITS.phone}" placeholder="010-0000-0000" autocomplete="off" autofocus></label><p class="field-msg" id="ph-msg" role="alert"></p><p class="muted">번호는 연동되지 않고 이 기기에만 저장됩니다.</p>`,
+  openModal({ id: 'phone', title: `${p.name} 전화번호`, body: html`<label>전화번호<input id="ph-in" type="tel" maxlength="${LIMITS.phone}" placeholder="010-0000-0000" autocomplete="off" autofocus></label><p class="field-msg" id="ph-msg" role="alert"></p><p class="muted">${state.settings.syncPersonal ? '연동된 다른 기기에도 저장됩니다.' : '번호는 연동되지 않고 이 기기에만 저장됩니다.'}</p>`,
     foot: html`<button type="button" class="btn" data-act="modal-close">취소</button><span class="grow"></span><button type="button" class="btn primary" data-act="phone-save" data-id="${p.id}" data-key="ph-save">저장</button>` });
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.id === 'ph-in') { e.preventDefault(); document.querySelector('[data-key="ph-save"]').click(); } });
@@ -2692,7 +2694,7 @@ on('ct-save', async () => {
  * PC·휴대폰 실시간 연동 (Firebase 인증 + 실시간 데이터베이스, REST)
  * - 저장하면 바로 올리고, 다른 기기는 열어 둔 연결로 바뀐 즉시 받는다.
  * - 서버 규칙이 "직전 번호 + 1"만 받으므로 다른 기기의 새 내용을 모르고 덮어쓸 수 없다.
- * - 전화번호·생년월일·성별은 올리지 않는다.
+ * - 전화번호·생년월일·성별은 관리자가 켰을 때만 올린다(settings.syncPersonal). 끄면 다음 저장 때 서버에서 빠진다.
  * ============================================================ */
 const SYNC = (() => { try { const c = JSON.parse($('sync-config').textContent); return c && c.apiKey && c.db && !INITIAL ? c : null; } catch { return null; } })();
 const SYNC_KEY = BASE_KEY + ':sync';
@@ -2725,9 +2727,10 @@ async function syncToken(m, force) {
   } catch (e) { if (/^(TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT)/.test(e.code)) throw new SyncError('LOGIN'); throw e; }
 }
 
-/** 서버로 보낼 내용: 연락처·생년월일·성별과 이 기기의 백업 시각은 뺀다 */
+const PERSONAL = ['phone', 'birth', 'gender'];
+/** 서버로 보낼 내용: 이 기기의 백업 시각과, 켜지 않았으면 연락처·생년월일·성별을 뺀다 */
 function syncPayload(st) {
-  const c = clone(st); for (const p of c.people) { p.phone = ''; p.birth = ''; p.gender = ''; }
+  const c = clone(st); if (!c.settings.syncPersonal) for (const p of c.people) for (const f of PERSONAL) p[f] = '';
   c.settings.lastBackupAt = null; return JSON.stringify(packState(c));
 }
 const readRemote = (doc) => sanitizeState(unpackState(JSON.parse(doc.data))).state;
@@ -2735,12 +2738,16 @@ const sameContent = (a, b) => { const f = (s) => { const c = clone(s); c.rev = 0
 const hasContent = (st) => st.people.length > 0 || Object.keys(st.days).length > 0;
 const syncIdle = () => !modals.length && !hasUnsaved() && !guide;
 function adoptRemote(doc, next) {
-  const mine = new Map(state.people.map((p) => [p.id, p]));
-  for (const p of next.people) { const o = mine.get(p.id); if (o) { p.phone = o.phone; p.birth = o.birth; p.gender = o.gender; } }
+  const mine = new Map(state.people.map((p) => [p.id, p])), on = next.settings.syncPersonal, known = Boolean((syncMeta() || {}).shared); let added = false, lost = false;
+  if (!on || !known) for (const p of next.people) {                       // 안 켰으면 이 기기 값을 지키고, 처음 켜졌으면 빈칸만 이 기기 값으로 채워 합친다
+    const o = mine.get(p.id); if (!o || p.purged) continue;
+    for (const f of PERSONAL) if (!on) p[f] = o[f]; else if (o[f] && !p[f]) { p[f] = o[f]; added = true; } else if (o[f] && o[f] !== p[f]) lost = true;
+  }
+  if (lost) keepAutoBackup('개인정보 연동 직전', state);
   next.settings.lastBackupAt = state.settings.lastBackupAt;
   state = next; undoStack = []; resetDrafts();                            // 옛 상태로 되돌려 다른 기기의 내용을 지우지 않게 한다
   if (!persist(true)) { render(); throw new SyncError('STORAGE'); }
-  patchMeta({ rev: doc.rev, dirty: false, pending: null }); render();
+  patchMeta({ rev: doc.rev, dirty: added, pending: null, shared: on, ...(added ? { seq: ((syncMeta() || {}).seq || 0) + 1 } : {}) }); if (added) syncUi.again = true; render();
 }
 /** 내용이 바뀌어 이 기기에 저장된 직후 호출된다 */
 function syncTouched() { const m = syncMeta(); if (!SYNC || demoMode || !m) return; saveMeta({ ...m, dirty: true, seq: (m.seq || 0) + 1 }); syncUi.later = false; queueMicrotask(syncNow); }
@@ -2766,11 +2773,11 @@ async function syncOnce() {
     if (!syncOn()) return;
     m = syncMeta();
     if (m.dirty && !m.first && !syncUi.later) {                           // 먼저 보내고, 번호가 어긋나 거절되면 그때 비교한다
-      const seq = m.seq, push = newId('s'), rev = m.rev + 1; patchMeta({ pending: push });
+      const seq = m.seq, shared = state.settings.syncPersonal, push = newId('s'), rev = m.rev + 1; patchMeta({ pending: push });
       try {
         await syncFetch(dbUrl(m.uid, '', token), { method: 'PUT', body: JSON.stringify({ rev, push, at: new Date().toISOString(), data: syncPayload(state) }) });
         const n = syncMeta(); if (!n || n.uid !== m.uid) return;
-        patchMeta({ rev, pending: null, dirty: n.seq !== seq }); if (n.seq !== seq) continue;
+        patchMeta({ rev, pending: null, dirty: n.seq !== seq, shared }); if (n.seq !== seq) continue;
         syncUi.last = new Date().toISOString(); setSync('ok'); return;
       } catch (e) { if (e.status !== 401 && e.status !== 403) throw e; denied++; if (denied === 2) await syncToken(m, true); }
     }
@@ -2784,7 +2791,7 @@ async function syncOnce() {
     if (!syncOn()) return;
     m = syncMeta();
     if (m.pending && doc.push === m.pending) { patchMeta({ rev: doc.rev, pending: null }); continue; }   // 응답만 못 받은 내 저장
-    if (sameContent(next, state)) { patchMeta({ rev: doc.rev, first: false, dirty: false, pending: null }); continue; }
+    if (sameContent(next, state)) { patchMeta({ rev: doc.rev, first: false, dirty: false, pending: null, shared: state.settings.syncPersonal }); continue; }
     if (!syncIdle()) { setSync('wait'); return; }                         // 입력 중에는 화면을 바꾸지 않는다
     if (!m.dirty || (m.first && !hasContent(state))) { patchMeta({ first: false }); adoptRemote(doc, next); syncUi.last = new Date().toISOString(); setSync('ok'); toast('다른 기기에서 바뀐 내용을 반영했습니다', 'ok'); return; }
     if (syncUi.later) { setSync('conflict'); return; }
@@ -2838,9 +2845,14 @@ function syncPanel() {
   if (!SYNC || demoMode) return '';
   const m = syncMeta();
   return html`<section class="panel sync-panel" id="sync-panel"><div class="panel-head"><h2>PC · 휴대폰 실시간 연동</h2></div>${m ? html`<div id="sync-now">${syncStatusView()}</div><p>${m.email}</p>${syncUi.status === 'login' && syncForm(m.email)}<div class="row end"><button type="button" class="btn" data-act="sync-logout">이 기기 연동 끄기</button><button type="button" class="btn" data-act="sync-run">지금 맞추기</button></div>`
-    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다. 로그인은 기기마다 한 번만 하면 유지됩니다. 아이폰은 사파리와 홈 화면 아이콘이 따로라서 <b>홈 화면 아이콘으로 열어</b> 로그인하세요.</p>${syncForm()}`}<p class="muted">전화번호·생년월일·성별은 올리지 않고 입력한 기기에만 둡니다. 이름, 근무표, 출결, 경고 기록, 계약일, 월급은 연동됩니다.</p></section>`;
+    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다. 로그인은 기기마다 한 번만 하면 유지됩니다. 아이폰은 사파리와 홈 화면 아이콘이 따로라서 <b>홈 화면 아이콘으로 열어</b> 로그인하세요.</p>${syncForm()}`}${m && html`<div class="sync-personal"><div><b>전화번호 · 생년월일 · 성별</b><small class="subl">${state.settings.syncPersonal ? '모든 기기에서 함께 보입니다.' : '지금은 입력한 기기에만 있습니다.'}</small></div><button type="button" class="btn ${state.settings.syncPersonal ? '' : 'primary'}" data-act="sync-personal" data-key="sync-personal">${state.settings.syncPersonal ? '연동 끄기' : '연동 켜기'}</button></div>`}<p class="muted">${m ? '' : '전화번호·생년월일·성별은 로그인한 뒤 따로 켜야 연동됩니다. '}이름, 근무표, 출결, 경고 기록, 계약일, 월급은 연동됩니다.</p></section>`;
 }
 on('sync-open', () => { if (syncUi.status === 'conflict') { syncUi.later = false; syncNow(); } else go('backup'); });
+on('sync-personal', async () => {
+  const on = !state.settings.syncPersonal;
+  if (!(await ask(on ? '개인정보도 연동하기' : '개인정보 연동 끄기', on ? '직원 전화번호, 생년월일, 성별을 연동 서버(내 Firebase)에 올려 로그인한 기기에서 함께 봅니다. PC와 휴대폰에 따로 적어 둔 내용은 합쳐집니다. 연동 비밀번호를 다른 사람에게 알려 주지 마세요.' : '서버에서 전화번호, 생년월일, 성별을 뺍니다. 지금 기기마다 있는 내용은 그대로 남고, 앞으로 고친 내용은 다른 기기에 나타나지 않습니다.', [{ label: on ? '연동 켜기' : '연동 끄기', value: true, kind: on ? 'primary' : 'danger' }]))) return;
+  if (commit(on ? '개인정보 연동 켜기' : '개인정보 연동 끄기', (st) => { st.settings.syncPersonal = on; }, { undo: false })) toast(on ? '개인정보 연동을 켰습니다' : '개인정보 연동을 껐습니다', 'ok');
+});
 on('sync-run', () => { syncUi.later = false; syncNow(); });
 on('sync-login', async (el) => {
   const email = $('sy-email').value.trim(), password = $('sy-pw').value, msg = $('sy-msg');
