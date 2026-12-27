@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
 <title>출근표 아이폰 위젯</title><link rel="icon" href="favicon-32x32.png?v=3">
 <style>body{margin:0 auto;max-width:620px;padding:22px 18px 60px;color:#18212f;font:16px/1.6 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;word-break:keep-all}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:28px 0 6px}p,ol{margin:6px 0}ol{padding-left:22px}li{margin:7px 0}button{font:inherit;font-weight:700;width:100%;min-height:52px;border:0;border-radius:8px;background:#1f5fd0;color:#fff;margin:10px 0 4px}textarea{width:100%;box-sizing:border-box;height:130px;font:12px/1.45 ui-monospace,monospace;color:#56627a;border:1px solid #cfd7e2;border-radius:8px;padding:10px}a{color:#1f5fd0}#m{min-height:24px;color:#17784a;font-weight:600}.s{color:#56627a;font-size:14px}</style></head><body>
-<h1>출근표 아이폰 위젯</h1><p class="s">오늘·내일 인원과 내 출결을 홈 화면에서 봅니다. 직원 이름은 나오지 않습니다.</p>
+<h1>출근표 아이폰 위젯</h1><p class="s">오늘·내일 인원과 내 출결, 계약 만료 인원을 홈 화면에서 봅니다. 위젯에는 직원 이름이 나오지 않고, 계약 만료 알림에는 이름이 나옵니다.</p>
 <h2>1. 앱 설치</h2><p><a href="https://apps.apple.com/app/scriptable/id1405459188">App Store에서 Scriptable 받기</a> (무료)</p>
 <h2>2. 코드 복사</h2><button type="button" id="b">위젯 코드 복사</button><p id="m" role="status"></p><textarea id="t" readonly aria-label="위젯 코드" spellcheck="false">// 물류센터 출근표 위젯 (Scriptable 앱용)
 // 처음 한 번은 Scriptable 앱에서 실행해 로그인하세요. 비밀번호는 저장하지 않습니다.
@@ -62,13 +62,30 @@ function summary(st) {
     const next = Object.keys(st.days).sort().find((k) =&gt; k &gt; today &amp;&amp; roster(k).some((x) =&gt; x.id === id));
     me = { now: e ? ({ absent: &quot;결근&quot;, late: &quot;지각&quot;, ok: &quot;출근&quot; }[e.att] || &quot;출근 예정&quot;) : isOff(p, today) ? &quot;휴무&quot; : &quot;근무 없음&quot;, next: next ? label(next) : &quot;&quot; };
   }
-  return { today: info(today), tomorrow: info(day(1)), me, at: Date.now() };
+  const ends = st.people.filter((x) =&gt; x.active &amp;&amp; x.contractEnd).map((x) =&gt; x.contractEnd), count = (f) =&gt; ends.filter(f).length;
+  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) =&gt; k === today), tomorrow: count((k) =&gt; k === day(1)), over: count((k) =&gt; k &lt; today) }, at: Date.now() };
 }
+
+/* ---------- 계약 만료 아이폰 알림: 하루 전과 당일 오전 9시 ---------- */
+const SHOW_NAMES = true;                                                  // 알림에 이름을 넣지 않으려면 false
+const ALARM = &quot;work-schedule-contract-&quot;;
+async function clearAlarms() { const old = (await Notification.allPending()).map((n) =&gt; n.identifier).filter((x) =&gt; String(x).startsWith(ALARM)); if (old.length) await Notification.removePending(old); }
+async function setAlarms(st) {
+  await clearAlarms();
+  const by = {}, add = (at, kind, name) =&gt; { const when = new Date(at + &quot;T09:00:00+09:00&quot;); if (when &gt; new Date() &amp;&amp; at &lt;= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
+  for (const p of st.people) if (p.active &amp;&amp; p.contractEnd) { add(new Date(Date.parse(p.contractEnd) - 86400e3).toISOString().slice(0, 10), &quot;내일&quot;, p.name); add(p.contractEnd, &quot;오늘&quot;, p.name); }
+  for (const k of Object.keys(by).sort().slice(0, 40)) {
+    const a = by[k], n = new Notification(); n.identifier = ALARM + k; n.title = &quot;근로계약 &quot; + a.kind + &quot; 만료 &quot; + a.names.length + &quot;명&quot;;
+    n.body = SHOW_NAMES ? a.names.join(&quot;, &quot;) : &quot;출결관리에서 확인하세요.&quot;; n.openURL = SITE; n.setTriggerDate(a.when); await n.schedule();
+  }
+  return Object.keys(by).length;
+}
+const contractLine = (s) =&gt; { const c = s.contract; return c ? [c.today &amp;&amp; &quot;오늘 &quot; + c.today, c.tomorrow &amp;&amp; &quot;내일 &quot; + c.tomorrow, c.over &amp;&amp; &quot;지남 &quot; + c.over].filter(Boolean).join(&quot; · &quot;) : &quot;&quot;; };
 
 /* ---------- 인터넷이 안 되면 마지막 숫자를 보여 준다 ---------- */
 const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), &quot;work-schedule-widget.json&quot;);
 async function getData() {
-  try { const s = summary(await load()); fm.writeString(FILE, JSON.stringify(s)); return s; } catch (e) {
+  try { const st = await load(), s = summary(st); try { await setAlarms(st); } catch (e) { console.log(&quot;알림 예약 실패: &quot; + e); } fm.writeString(FILE, JSON.stringify(s)); return s; } catch (e) {
     const m = String(e.message || e);
     if (/^LOGIN|TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(m)) return { error: &quot;Scriptable 앱에서 이 스크립트를 눌러 로그인하세요&quot; };
     if (m === &quot;EMPTY&quot;) return { error: &quot;아직 연동된 근무표가 없습니다&quot; };
@@ -95,7 +112,7 @@ function build(s, family) {
   const t = s.today, n = s.tomorrow;
   if (family === &quot;accessoryInline&quot;) { text(w, headline(t) + (t.short ? &quot; · 부족 &quot; + t.short : &quot;&quot;), 12); return w; }
   if (family === &quot;accessoryCircular&quot;) { w.addAccessoryWidgetBackground = true; const a = text(w, t.checked ? &quot;출근&quot; : &quot;배정&quot;, 11); a.centerAlignText(); const b = text(w, t.checked ? t.work : t.total, 20, null, true); b.centerAlignText(); return w; }
-  if (lock) { text(w, label(t.date) + &quot; &quot; + headline(t), 14, null, true); text(w, [detail(t), t.short ? &quot;부족 &quot; + t.short : &quot;&quot;].filter(Boolean).join(&quot; · &quot;) || &quot; &quot;, 12); if (s.me) text(w, &quot;나: &quot; + s.me.now, 12); return w; }
+  if (lock) { text(w, label(t.date) + &quot; &quot; + headline(t), 14, null, true); text(w, [detail(t), t.short ? &quot;부족 &quot; + t.short : &quot;&quot;].filter(Boolean).join(&quot; · &quot;) || &quot; &quot;, 12); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s), 12); else if (s.me) text(w, &quot;나: &quot; + s.me.now, 12); return w; }
 
   const stamp = (s.old ? &quot;연결 안 됨 · &quot; : &quot;&quot;) + hhmm(s.at) + &quot; 기준&quot;;
   if (family !== &quot;medium&quot; &amp;&amp; family !== &quot;large&quot;) {
@@ -103,7 +120,7 @@ function build(s, family) {
     text(w, headline(t), 25, C.ink, true);
     text(w, detail(t) || &quot; &quot;, 13, t.checked ? (t.absent ? C.bad : t.late ? C.warn : C.ok) : C.warn);
     text(w, shortText(t) || &quot; &quot;, 13, t.short ? C.bad : C.sub, t.short &gt; 0);
-    w.addSpacer(); if (s.me) text(w, &quot;나: &quot; + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
+    w.addSpacer(); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s), 12, C.bad, true); else if (s.me) text(w, &quot;나: &quot; + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
   }
   const row = w.addStack(); row.layoutHorizontally(); row.spacing = 14;
   const col = (title, d) =&gt; {
@@ -113,7 +130,7 @@ function build(s, family) {
     text(c, shortText(d) || &quot; &quot;, 13, d.short ? C.bad : C.sub, d.short &gt; 0);
   };
   col(&quot;오늘&quot;, t); row.addSpacer(); col(&quot;내일&quot;, n); row.addSpacer();
-  w.addSpacer();
+  w.addSpacer(); if (contractLine(s)) text(w, &quot;계약 만료 &quot; + contractLine(s) + &quot;명&quot;, 13, C.bad, true);
   const f = w.addStack(); f.layoutHorizontally(); f.bottomAlignContent();
   if (s.me) text(f, &quot;나: &quot; + s.me.now + (s.me.next ? &quot; · 다음 근무 &quot; + s.me.next : &quot;&quot;), 13, C.ink, true);
   f.addSpacer(); text(f, stamp, 10, C.sub);
@@ -136,17 +153,20 @@ async function askLogin() {
 async function menu() {
   if (!saved() &amp;&amp; !(await askLogin())) return;
   const a = new Alert(); a.title = &quot;출근표 위젯&quot;; a.message = &quot;로그인되어 있습니다. 홈 화면에 Scriptable 위젯을 추가하고 이 스크립트를 고르세요.&quot;;
-  a.addAction(&quot;작은 위젯 미리보기&quot;); a.addAction(&quot;중간 위젯 미리보기&quot;); a.addAction(&quot;다시 로그인&quot;); a.addDestructiveAction(&quot;로그아웃&quot;); a.addCancelAction(&quot;닫기&quot;);
+  a.addAction(&quot;작은 위젯 미리보기&quot;); a.addAction(&quot;중간 위젯 미리보기&quot;); a.addAction(&quot;다시 로그인&quot;); a.addAction(&quot;계약 만료 알림 켜기&quot;); a.addDestructiveAction(&quot;로그아웃&quot;); a.addCancelAction(&quot;닫기&quot;);
   const i = await a.presentAlert();
   if (i === 0) await build(await getData(), &quot;small&quot;).presentSmall();
   if (i === 1) await build(await getData(), &quot;medium&quot;).presentMedium();
   if (i === 2 &amp;&amp; (await askLogin())) await say(&quot;로그인했습니다&quot;, &quot;위젯은 잠시 뒤 새로 고쳐집니다.&quot;);
-  if (i === 3) { if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
+  if (i === 3) { try { const n = await setAlarms(await load()); await say(&quot;알림을 예약했습니다&quot;, (n ? &quot;앞으로 45일 안에 &quot; + n + &quot;번 울립니다. &quot; : &quot;45일 안에 만료되는 계약이 없습니다. &quot;) + &quot;하루 전과 당일 오전 9시에 알려 드리고, 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다.&quot;); } catch (e) { await say(&quot;알림을 예약하지 못했습니다&quot;, &quot;아이폰 설정 &gt; 알림 &gt; Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요.&quot;); } }
+  if (i === 4) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
 }
 if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
 Script.complete();
 </textarea>
 <h2>3. 붙여넣고 로그인</h2><ol><li>Scriptable을 열고 오른쪽 위 <b>+</b>를 누릅니다.</li><li>빈 화면에 <b>붙여넣기</b> 합니다.</li><li>위쪽 제목을 눌러 이름을 <b>출근표</b>로 바꿉니다.</li><li>오른쪽 아래 <b>▶</b>를 누르고, 근무관리 연동에 쓰는 이메일과 비밀번호로 로그인합니다.</li></ol>
 <h2>4. 홈 화면에 추가</h2><ol><li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가</b>를 누릅니다.</li><li><b>Scriptable</b>을 찾아 작은 크기나 중간 크기를 추가합니다.</li><li>추가한 위젯을 길게 누르고 <b>위젯 편집</b> → Script에서 <b>출근표</b>를 고릅니다.</li></ol>
+<h2>5. 계약 만료 알림 켜기</h2><ol><li>Scriptable에서 <b>출근표</b>를 눌러 실행하고 <b>계약 만료 알림 켜기</b>를 누릅니다.</li><li>알림 허용을 물으면 <b>허용</b>을 누릅니다. 만료 하루 전과 당일 오전 9시에 울립니다.</li></ol>
+<h2>이미 위젯을 쓰고 있다면</h2><p>코드를 다시 복사한 뒤, Scriptable에서 <b>출근표</b> 오른쪽 위 <b>…</b>를 눌러 기존 코드를 전부 지우고 붙여넣으세요. 로그인은 유지됩니다.</p>
 <p class="s">위젯은 아이폰이 정한 때에 새로 고쳐지므로 15분 이상 늦을 수 있습니다. 비밀번호는 저장하지 않으며 로그인 정보는 아이폰 키체인에만 보관합니다.</p>
 <script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('t'),m=document.getElementById('m');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){t.focus();t.setSelectionRange(0,t.value.length);ok=document.execCommand('copy')}m.textContent=ok?'복사했습니다. Scriptable에 붙여넣으세요.':'자동 복사가 막혔습니다. 아래 칸을 길게 눌러 전체 선택 후 복사하세요.'}</script></body></html>

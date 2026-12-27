@@ -55,13 +55,30 @@ function summary(st) {
     const next = Object.keys(st.days).sort().find((k) => k > today && roster(k).some((x) => x.id === id));
     me = { now: e ? ({ absent: "결근", late: "지각", ok: "출근" }[e.att] || "출근 예정") : isOff(p, today) ? "휴무" : "근무 없음", next: next ? label(next) : "" };
   }
-  return { today: info(today), tomorrow: info(day(1)), me, at: Date.now() };
+  const ends = st.people.filter((x) => x.active && x.contractEnd).map((x) => x.contractEnd), count = (f) => ends.filter(f).length;
+  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) => k === today), tomorrow: count((k) => k === day(1)), over: count((k) => k < today) }, at: Date.now() };
 }
+
+/* ---------- 계약 만료 아이폰 알림: 하루 전과 당일 오전 9시 ---------- */
+const SHOW_NAMES = true;                                                  // 알림에 이름을 넣지 않으려면 false
+const ALARM = "work-schedule-contract-";
+async function clearAlarms() { const old = (await Notification.allPending()).map((n) => n.identifier).filter((x) => String(x).startsWith(ALARM)); if (old.length) await Notification.removePending(old); }
+async function setAlarms(st) {
+  await clearAlarms();
+  const by = {}, add = (at, kind, name) => { const when = new Date(at + "T09:00:00+09:00"); if (when > new Date() && at <= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
+  for (const p of st.people) if (p.active && p.contractEnd) { add(new Date(Date.parse(p.contractEnd) - 86400e3).toISOString().slice(0, 10), "내일", p.name); add(p.contractEnd, "오늘", p.name); }
+  for (const k of Object.keys(by).sort().slice(0, 40)) {
+    const a = by[k], n = new Notification(); n.identifier = ALARM + k; n.title = "근로계약 " + a.kind + " 만료 " + a.names.length + "명";
+    n.body = SHOW_NAMES ? a.names.join(", ") : "출결관리에서 확인하세요."; n.openURL = SITE; n.setTriggerDate(a.when); await n.schedule();
+  }
+  return Object.keys(by).length;
+}
+const contractLine = (s) => { const c = s.contract; return c ? [c.today && "오늘 " + c.today, c.tomorrow && "내일 " + c.tomorrow, c.over && "지남 " + c.over].filter(Boolean).join(" · ") : ""; };
 
 /* ---------- 인터넷이 안 되면 마지막 숫자를 보여 준다 ---------- */
 const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), "work-schedule-widget.json");
 async function getData() {
-  try { const s = summary(await load()); fm.writeString(FILE, JSON.stringify(s)); return s; } catch (e) {
+  try { const st = await load(), s = summary(st); try { await setAlarms(st); } catch (e) { console.log("알림 예약 실패: " + e); } fm.writeString(FILE, JSON.stringify(s)); return s; } catch (e) {
     const m = String(e.message || e);
     if (/^LOGIN|TOKEN_EXPIRED|USER_|INVALID_REFRESH|INVALID_GRANT/.test(m)) return { error: "Scriptable 앱에서 이 스크립트를 눌러 로그인하세요" };
     if (m === "EMPTY") return { error: "아직 연동된 근무표가 없습니다" };
@@ -88,7 +105,7 @@ function build(s, family) {
   const t = s.today, n = s.tomorrow;
   if (family === "accessoryInline") { text(w, headline(t) + (t.short ? " · 부족 " + t.short : ""), 12); return w; }
   if (family === "accessoryCircular") { w.addAccessoryWidgetBackground = true; const a = text(w, t.checked ? "출근" : "배정", 11); a.centerAlignText(); const b = text(w, t.checked ? t.work : t.total, 20, null, true); b.centerAlignText(); return w; }
-  if (lock) { text(w, label(t.date) + " " + headline(t), 14, null, true); text(w, [detail(t), t.short ? "부족 " + t.short : ""].filter(Boolean).join(" · ") || " ", 12); if (s.me) text(w, "나: " + s.me.now, 12); return w; }
+  if (lock) { text(w, label(t.date) + " " + headline(t), 14, null, true); text(w, [detail(t), t.short ? "부족 " + t.short : ""].filter(Boolean).join(" · ") || " ", 12); if (contractLine(s)) text(w, "계약 만료 " + contractLine(s), 12); else if (s.me) text(w, "나: " + s.me.now, 12); return w; }
 
   const stamp = (s.old ? "연결 안 됨 · " : "") + hhmm(s.at) + " 기준";
   if (family !== "medium" && family !== "large") {
@@ -96,7 +113,7 @@ function build(s, family) {
     text(w, headline(t), 25, C.ink, true);
     text(w, detail(t) || " ", 13, t.checked ? (t.absent ? C.bad : t.late ? C.warn : C.ok) : C.warn);
     text(w, shortText(t) || " ", 13, t.short ? C.bad : C.sub, t.short > 0);
-    w.addSpacer(); if (s.me) text(w, "나: " + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
+    w.addSpacer(); if (contractLine(s)) text(w, "계약 만료 " + contractLine(s), 12, C.bad, true); else if (s.me) text(w, "나: " + s.me.now, 13, C.ink, true); text(w, stamp, 10, C.sub); return w;
   }
   const row = w.addStack(); row.layoutHorizontally(); row.spacing = 14;
   const col = (title, d) => {
@@ -106,7 +123,7 @@ function build(s, family) {
     text(c, shortText(d) || " ", 13, d.short ? C.bad : C.sub, d.short > 0);
   };
   col("오늘", t); row.addSpacer(); col("내일", n); row.addSpacer();
-  w.addSpacer();
+  w.addSpacer(); if (contractLine(s)) text(w, "계약 만료 " + contractLine(s) + "명", 13, C.bad, true);
   const f = w.addStack(); f.layoutHorizontally(); f.bottomAlignContent();
   if (s.me) text(f, "나: " + s.me.now + (s.me.next ? " · 다음 근무 " + s.me.next : ""), 13, C.ink, true);
   f.addSpacer(); text(f, stamp, 10, C.sub);
@@ -129,12 +146,13 @@ async function askLogin() {
 async function menu() {
   if (!saved() && !(await askLogin())) return;
   const a = new Alert(); a.title = "출근표 위젯"; a.message = "로그인되어 있습니다. 홈 화면에 Scriptable 위젯을 추가하고 이 스크립트를 고르세요.";
-  a.addAction("작은 위젯 미리보기"); a.addAction("중간 위젯 미리보기"); a.addAction("다시 로그인"); a.addDestructiveAction("로그아웃"); a.addCancelAction("닫기");
+  a.addAction("작은 위젯 미리보기"); a.addAction("중간 위젯 미리보기"); a.addAction("다시 로그인"); a.addAction("계약 만료 알림 켜기"); a.addDestructiveAction("로그아웃"); a.addCancelAction("닫기");
   const i = await a.presentAlert();
   if (i === 0) await build(await getData(), "small").presentSmall();
   if (i === 1) await build(await getData(), "medium").presentMedium();
   if (i === 2 && (await askLogin())) await say("로그인했습니다", "위젯은 잠시 뒤 새로 고쳐집니다.");
-  if (i === 3) { if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say("로그아웃했습니다", "이 폰에 저장된 위젯 로그인 정보를 지웠습니다."); }
+  if (i === 3) { try { const n = await setAlarms(await load()); await say("알림을 예약했습니다", (n ? "앞으로 45일 안에 " + n + "번 울립니다. " : "45일 안에 만료되는 계약이 없습니다. ") + "하루 전과 당일 오전 9시에 알려 드리고, 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다."); } catch (e) { await say("알림을 예약하지 못했습니다", "아이폰 설정 > 알림 > Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요."); } }
+  if (i === 4) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say("로그아웃했습니다", "이 폰에 저장된 위젯 로그인 정보를 지웠습니다."); }
 }
 if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
 Script.complete();

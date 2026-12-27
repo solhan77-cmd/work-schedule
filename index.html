@@ -133,6 +133,7 @@ table.grid input,table.grid select{width:100%;border:1px solid transparent;borde
 button.save-state{border:0;background:none;padding:6px;cursor:pointer;font:inherit;font-size:12px;display:inline-flex;align-items:center;gap:6px}.sync i,.sync-line i{width:9px;height:9px;border-radius:50%;background:var(--ink3);flex:none}.s-ok i{background:var(--ok)}.s-busy i{background:var(--blue)}.s-offline i,.s-wait i{background:var(--c-car)}.s-conflict i,.s-login i,.s-error i{background:var(--bad)}.s-conflict span,.s-login span,.s-error span{color:var(--bad);font-weight:600}.sync-line{display:flex;align-items:center;gap:8px}.sync-line small{color:var(--ink3)}.sync-panel{margin-bottom:14px}
 @media(max-width:700px){.top-right .save-state.sync{display:inline-flex;min-width:36px;min-height:36px;justify-content:center}.save-state.sync span{display:none}.att-strip .all{margin-left:0;width:100%}.att-strip .me{flex-basis:100%;padding-bottom:12px;border-bottom:1px solid var(--line)}.att-strip .all .btn{margin-left:auto}}
 #newbie .muted{margin-top:12px}.none-new{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0}.new-form .lab{display:grid;gap:5px;font-size:13px;color:var(--ink2)}
+.contracts input[type=date]{min-width:136px}.contract-alert td{padding:9px 6px}#ct-list{margin-top:10px}
 /* 모달 */
 .overlay{position:fixed;inset:0;background:rgba(20,30,48,.42);z-index:100;display:grid;place-items:center;padding:20px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(18,30,52,.2)}.modal.wide{width:min(780px,100%);height:calc(100dvh - 40px);max-height:920px}.modal.small{width:min(500px,100%)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:16px}.modal-body{padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;flex:1}.modal-foot{display:flex;gap:8px;padding:11px 18px;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end;align-items:center}.ask-msg{white-space:pre-line;margin-bottom:8px}.day-nav{display:flex;align-items:center;gap:4px}
@@ -166,6 +167,7 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 @media(max-width:640px){.weekly-table th,.weekly-table td{padding:5px 2px}.weekly-table th:nth-child(2),.weekly-table td:nth-child(2){display:none}.weekly-table .chip{min-width:34px;min-height:40px}}
 /* 인쇄 */
 @media print{body{background:#fff}#root>*:not(#print-root){display:none!important}#print-root{display:block}.pr{font-size:10px;color:#000}.pr h1{font-size:16px;margin-bottom:2px}.pr h2{font-size:13px;margin:4px 0 6px}.pr p{margin-bottom:6px}.pr table{border-collapse:collapse;width:100%}.pr th,.pr td{border:1px solid #999;padding:3px 4px;vertical-align:top;color:#000;font-size:10px}.pr th{background:#f0f0f0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.pr-cal{table-layout:fixed}.pr-cal td{height:23mm}.pr-cal th{text-align:center}.pr-cal .bad{color:#b00020;font-weight:700}.pr-cal .warn{color:#8a4b00;font-weight:700}.pr-break{break-before:page}.pr-list thead{display:table-header-group}.pr-list tr{break-inside:avoid}.pr-kv{margin-bottom:10px}.pr-list td:last-child{min-width:12mm}}
+@media(max-width:640px){table.contracts tr{grid-template-columns:minmax(0,1fr)}table.contracts td[data-l]::before{flex-basis:76px}.contracts input[type=date]{flex:1;min-width:0;width:100%;min-height:42px;-webkit-appearance:none;appearance:none}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -182,7 +184,7 @@ const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 10;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 11;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, kakao: 50, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -541,8 +543,8 @@ function parseTable(text) {
   row.push(cell); rows.push(row);
   return rows.map((r) => r.map((x) => x.trim())).filter((r) => r.some((x) => x));
 }
-const STAFF_COLS = ['name', 'type', 'phone', 'birth', 'gender', 'kakao', 'weekly', 'offDates'];   // 앞 6열은 기존 붙여넣기 순서
-const STAFF_COL_LABEL = { name: '이름', type: '근무 구분', phone: '전화번호', birth: '생년월일', gender: '성별', kakao: '카톡 표시명', weekly: '고정휴무', offDates: '개별휴무' };
+const STAFF_COLS = ['name', 'type', 'phone', 'birth', 'gender', 'kakao', 'weekly', 'offDates', 'contractStart', 'contractEnd'];   // 앞 6열은 기존 붙여넣기 순서
+const STAFF_COL_LABEL = { name: '이름', type: '근무 구분', phone: '전화번호', birth: '생년월일', gender: '성별', kakao: '카톡 표시명', weekly: '고정휴무', offDates: '개별휴무', contractStart: '계약 작성일', contractEnd: '계약 만료일' };
 function typeFromText(s) {
   const v = String(s || '').replace(/\s/g, '');
   return !v ? '' : /^고정/.test(v) ? 'fixed' : /^셔틀/.test(v) ? 'shuttle' : /^자차/.test(v) ? 'car' : /^가용/.test(v) ? 'avail' : null;
@@ -584,6 +586,9 @@ function checkStaffRows(st, rows, today) {
     if (kakao.length > LIMITS.kakao) errors.kakao = `표시명은 ${LIMITS.kakao}자 이내`;
     if (weekly === null) errors.weekly = '요일만 입력 (예: 토,일)';
     if (offDates === null) errors.offDates = '날짜 확인 (예: 2026-12-25)';
+    const contractStart = dateFromText(r.contractStart), contractEnd = dateFromText(r.contractEnd);
+    if (contractStart === null) errors.contractStart = '계약 작성일 확인 (예: 2026-01-02)';
+    if (contractEnd === null) errors.contractEnd = '계약 만료일 확인 (예: 2026-12-31)'; else if (contractStart && contractEnd && contractEnd < contractStart) errors.contractEnd = '계약 만료일이 작성일보다 빠릅니다';
     if (name) {
       const digits = phone.replace(/\D/g, '');
       const same = [...active.map((p) => ({ n: p.name, d: p.phone.replace(/\D/g, ''), b: p.birth })), ...seen].filter((x) => x.n === name);
@@ -591,11 +596,11 @@ function checkStaffRows(st, rows, today) {
       else if (same.length) notes.push('동명이인이 있습니다');
       seen.push({ n: name, d: digits, b: birth || '' });
     }
-    return { blank: false, errors, notes, person: { name, type, phone, birth: birth || '', gender: gender || '', kakao, weekly: weekly || [], offDates: offDates || [] } };
+    return { blank: false, errors, notes, person: { name, type, phone, birth: birth || '', gender: gender || '', kakao, weekly: weekly || [], offDates: offDates || [], contractStart: contractStart || '', contractEnd: contractEnd || '' } };
   });
 }
 const makePerson = (f) => ({
-  id: f.id || newId(), name: f.name, type: f.type, kakao: f.kakao || '', phone: f.phone || '', birth: f.birth || '', gender: f.gender || '',
+  id: f.id || newId(), name: f.name, type: f.type, kakao: f.kakao || '', phone: f.phone || '', birth: f.birth || '', gender: f.gender || '', contractStart: f.contractStart || '', contractEnd: f.contractEnd || '',
   offRules: f.weekly && f.weekly.length ? [{ from: '', days: [...f.weekly].sort() }] : [], offDates: uniq(f.offDates || []).sort(), workDates: [],
   active: true, deletedAt: null, createdAt: f.createdAt || new Date().toISOString(),
 });
@@ -704,7 +709,7 @@ function sanitizeState(src) {
   for (const p of src.people) {
     if (!isObj(p) || !okId(p.id) || !str(p.name, LIMITS.name) || ids.has(p.id)) { notes.push('이름 또는 ID가 잘못된 인원 1건 제외'); continue; }
     ids.add(p.id);
-    const q = makePerson({ id: p.id, name: str(p.name, LIMITS.name), type: TYPE_IDS.includes(p.type) ? p.type : 'none', kakao: str(p.kakao, LIMITS.kakao), phone: str(p.phone, LIMITS.phone), birth: isDate(p.birth) ? p.birth : '', gender: GENDERS.includes(p.gender) ? p.gender : '', offDates: (Array.isArray(p.offDates) ? p.offDates : []).filter(isDate), createdAt: stamp(p.createdAt) || undefined });
+    const q = makePerson({ id: p.id, name: str(p.name, LIMITS.name), type: TYPE_IDS.includes(p.type) ? p.type : 'none', kakao: str(p.kakao, LIMITS.kakao), phone: str(p.phone, LIMITS.phone), birth: isDate(p.birth) ? p.birth : '', gender: GENDERS.includes(p.gender) ? p.gender : '', contractStart: isDate(p.contractStart) ? p.contractStart : '', contractEnd: isDate(p.contractEnd) ? p.contractEnd : '', offDates: (Array.isArray(p.offDates) ? p.offDates : []).filter(isDate), createdAt: stamp(p.createdAt) || undefined });
     q.offRules = (Array.isArray(p.offRules) ? p.offRules : []).filter((r) => isObj(r) && (r.from === '' || isDate(r.from)) && Array.isArray(r.days)).map((r) => ({ from: r.from, days: uniq(r.days.filter((j) => Number.isInteger(j) && j >= 0 && j <= 6)).sort() })).sort((a, b) => (a.from < b.from ? -1 : 1));
     q.workDates = uniq((Array.isArray(p.workDates) ? p.workDates : []).filter(isDate)).sort();
     q.active = p.active !== false; q.deletedAt = q.active ? null : stamp(p.deletedAt); if (p.purged) q.purged = true;
@@ -1106,7 +1111,7 @@ ${NAV_GROUPS.map(([g, ids]) => html`<div class="nav-group"><span>${g}</span>${id
   fill('bottom-nav', html`${['dashboard', 'calendar', 'batch', 'people'].map((id) => html`<button type="button" data-act="go" data-page="${id}" class="${id === ui.page ? 'on' : ''}">${icon(PAGES[id].icon)}<span>${{ dashboard: '대시보드', calendar: '근무표', batch: '일괄 입력', people: '인원' }[id]}</span></button>`)}<button type="button" data-act="nav-toggle">${icon('menu')}<span>전체 메뉴</span></button>`);
   fill('topbar', html`<button type="button" class="icon-btn only-mobile" data-act="nav-toggle" aria-label="메뉴 열기">${icon('menu')}</button><h1>${p.title}</h1>${p.month && monthNav()}
 <div class="top-right"><span id="save-slot">${saveStateView()}</span>${guideButton(ui.page)}<button type="button" class="btn" data-act="undo" ${undoStack.length ? '' : new Safe('disabled')} title="${undoStack.length ? undoStack[undoStack.length - 1].label : '되돌릴 작업 없음'}">${icon('undo')}<span class="hide-mobile">실행 취소</span></button></div>`);
-  fill('banners', html`${demoMode && html`<div class="banner info"><b>예시 데이터 체험 중</b><span>여기서 바꾼 내용은 실제 데이터에 영향을 주지 않습니다.</span><button type="button" class="btn small" data-act="demo-exit">실제 데이터로 돌아가기</button></div>`}
+  fill('banners', html`${contractBanner()}${demoMode && html`<div class="banner info"><b>예시 데이터 체험 중</b><span>여기서 바꾼 내용은 실제 데이터에 영향을 주지 않습니다.</span><button type="button" class="btn small" data-act="demo-exit">실제 데이터로 돌아가기</button></div>`}
 ${saveError && html`<div class="banner bad" role="alert"><b>${saveError}.</b><span>창을 닫으면 최근 변경이 사라질 수 있어요. 지금 백업 파일을 받아 두세요.</span><button type="button" class="btn small" data-act="backup-now" data-personal="1">백업 받기</button><button type="button" class="btn small" data-act="retry-save">다시 저장</button></div>`}
 ${bootNotice && html`<div class="banner ${bootNotice.bad ? 'bad' : 'ok'}"><span>${bootNotice.text}</span>${bootNotice.notes && bootNotice.notes.length > 0 && html`<details><summary>확인할 내용 ${bootNotice.notes.length}건</summary><ul>${bootNotice.notes.map((n) => html`<li>${n}</li>`)}</ul></details>`}<button type="button" class="btn small" data-act="notice-dismiss">확인</button></div>`}
 ${activePeople(state).some((x) => x.type === 'none') && ui.page !== 'people' && html`<div class="banner warn"><span>근무 구분이 지정되지 않은 직원이 있어 자동 배정에서 빠집니다.</span><button type="button" class="btn small" data-act="go" data-page="people" data-tab="none">지정하러 가기</button></div>`}`);
@@ -1765,18 +1770,18 @@ function viewPeople() {
   const all = activePeople(state), gone = state.people.filter((p) => !p.active && !p.purged), none = all.some((p) => p.type === 'none');
   const tabs = [['all', `전체 ${all.length}`], ...TYPES.map((t) => [t.id, `${t.short} ${all.filter((p) => p.type === t.id).length}`]), ...(none ? [['none', `미설정 ${all.filter((p) => p.type === 'none').length}`]] : []), ...(gone.length ? [['gone', `삭제된 인원 ${gone.length}`]] : [])];
   if (!tabs.some(([v]) => v === ui.people.tab)) ui.people.tab = 'all';
-  return html`<div class="toolbar">${seg('people-tab', tabs, ui.people.tab, '근무 구분')}<div class="row"><button type="button" class="btn" data-act="bulk-open">${icon('grid')}일괄 등록</button><button type="button" class="btn primary" data-act="person-new">${icon('plus')}인원 추가</button></div></div>
-<div class="toolbar"><div class="row filters"><input type="search" id="pp-q" data-in="people-q" placeholder="이름, 표시명, 전화번호 검색" aria-label="인원 검색" value="${ui.people.q}"><select id="pp-f" data-change="people-filter" aria-label="조건 필터">${[['all', '모든 조건'], ['locked', '경고로 배정 제외'], ['warned', '경고 있음'], ['weekly', '고정휴무 있음'], ['offtoday', '오늘 휴무']].map(([v, l]) => html`<option value="${v}" ${v === ui.people.filter ? new Safe('selected') : ''}>${l}</option>`)}</select></div><p class="muted">배정 순서: 고정 → 셔틀·자차(${ratioEven(state) ? '이 달 출근일이 적은 사람부터, 같으면 셔틀 먼저' : `1명당 출근일 비율 ${ratioText(state)}`}) → 가용(마지막)${state.settings.streak.max ? ` · 최대 ${state.settings.streak.max}일 연속` : ''}</p></div>
+  return html`<div class="toolbar">${seg('people-tab', tabs, ui.people.tab, '근무 구분')}<div class="row"><button type="button" class="btn" data-act="contract-open" data-key="contract-open">계약일 관리</button><button type="button" class="btn" data-act="bulk-open">${icon('grid')}일괄 등록</button><button type="button" class="btn primary" data-act="person-new">${icon('plus')}인원 추가</button></div></div>
+<div class="toolbar"><div class="row filters"><input type="search" id="pp-q" data-in="people-q" placeholder="이름, 표시명, 전화번호 검색" aria-label="인원 검색" value="${ui.people.q}"><select id="pp-f" data-change="people-filter" aria-label="조건 필터">${[['all', '모든 조건'], ['locked', '경고로 배정 제외'], ['warned', '경고 있음'], ['contract', '계약 30일 안에 만료·지남'], ['nocontract', '계약 만료일 없음'], ['weekly', '고정휴무 있음'], ['offtoday', '오늘 휴무']].map(([v, l]) => html`<option value="${v}" ${v === ui.people.filter ? new Safe('selected') : ''}>${l}</option>`)}</select></div><p class="muted">배정 순서: 고정 → 셔틀·자차(${ratioEven(state) ? '이 달 출근일이 적은 사람부터, 같으면 셔틀 먼저' : `1명당 출근일 비율 ${ratioText(state)}`}) → 가용(마지막)${state.settings.streak.max ? ` · 최대 ${state.settings.streak.max}일 연속` : ''}</p></div>
 <div class="table-wrap" data-scroll="people" id="people-table">${peopleTable()}</div>`;
 }
 function peopleTable() {
   const { tab, q, filter } = ui.people, s = q.trim().toLowerCase(), digits = s.replace(/\D/g, '');
   const dup = new Map(); activePeople(state).forEach((p) => dup.set(p.name, (dup.get(p.name) || 0) + 1));
   const list = state.people.filter((p) => (tab === 'gone' ? !p.active && !p.purged : p.active && (tab === 'all' || p.type === tab))).filter((p) => !s || p.name.toLowerCase().includes(s) || p.kakao.toLowerCase().includes(s) || (digits.length > 2 && p.phone.replace(/\D/g, '').includes(digits)))
-    .filter((p) => filter === 'all' || (filter === 'locked' ? isLocked(state, p.id) : filter === 'warned' ? warnCount(state, p.id) > 0 : filter === 'weekly' ? weeklyDays(p, today).length : offKind(p, today)));
+    .filter((p) => filter === 'all' || (filter === 'locked' ? isLocked(state, p.id) : filter === 'warned' ? warnCount(state, p.id) > 0 : filter === 'contract' ? p.contractEnd && contractLeft(p) <= 30 : filter === 'nocontract' ? !p.contractEnd : filter === 'weekly' ? weeklyDays(p, today).length : offKind(p, today)));
   if (!list.length) return emptyMsg(state.people.length ? '조건에 맞는 인원이 없습니다.' : '등록된 인원이 없습니다.', !state.people.length && html`<button type="button" class="btn primary" data-act="bulk-open">일괄 등록 시작</button>`);
-  return html`<table class="cards"><thead><tr><th>이름</th><th>구분</th><th>카톡 표시명</th><th>전화번호</th><th>생년월일</th><th>성별</th><th>고정휴무</th><th class="n">예정 휴무</th><th class="n">경고</th><th><span class="sr">작업</span></th></tr></thead><tbody>
-${list.map((p) => { const w = warnCount(state, p.id), wk = weeklyDays(p, today); return html`<tr><td class="lead"><b>${p.name}</b>${dup.get(p.name) > 1 && p.active && html` <span class="tag muted">동명이인${p.birth || p.phone ? '' : ' 구분정보 없음'}</span>`}</td><td data-l="구분">${typeTag(p.type)}</td><td data-l="표시명">${p.kakao ? '@' + p.kakao : '—'}</td><td data-l="전화">${p.phone || '—'}</td><td data-l="생년월일">${p.birth || '—'}</td><td data-l="성별">${p.gender || '—'}</td><td data-l="고정휴무">${wk.length ? WEEK_ORDER.filter((j) => wk.includes(j)).map((j) => WEEK[j]).join('·') : '—'}</td><td class="n" data-l="예정 휴무">${p.offDates.filter((d) => d >= today).length}일</td><td class="n" data-l="경고"><button type="button" class="link ${w >= WARN_LIMIT ? 'bad' : ''}" data-act="warn-person" data-id="${p.id}">${w}회${w >= WARN_LIMIT ? ' · 제외' : ''}</button></td>
+  return html`<table class="cards"><thead><tr><th>이름</th><th>구분</th><th>카톡 표시명</th><th>전화번호</th><th>생년월일</th><th>성별</th><th>계약 만료</th><th>고정휴무</th><th class="n">예정 휴무</th><th class="n">경고</th><th><span class="sr">작업</span></th></tr></thead><tbody>
+${list.map((p) => { const w = warnCount(state, p.id), wk = weeklyDays(p, today); return html`<tr><td class="lead"><b>${p.name}</b>${dup.get(p.name) > 1 && p.active && html` <span class="tag muted">동명이인${p.birth || p.phone ? '' : ' 구분정보 없음'}</span>`}</td><td data-l="구분">${typeTag(p.type)}</td><td data-l="표시명">${p.kakao ? '@' + p.kakao : '—'}</td><td data-l="전화">${p.phone || '—'}</td><td data-l="생년월일">${p.birth || '—'}</td><td data-l="성별">${p.gender || '—'}</td><td data-l="계약 만료">${p.contractEnd || '—'}${contractTag(p)}</td><td data-l="고정휴무">${wk.length ? WEEK_ORDER.filter((j) => wk.includes(j)).map((j) => WEEK[j]).join('·') : '—'}</td><td class="n" data-l="예정 휴무">${p.offDates.filter((d) => d >= today).length}일</td><td class="n" data-l="경고"><button type="button" class="link ${w >= WARN_LIMIT ? 'bad' : ''}" data-act="warn-person" data-id="${p.id}">${w}회${w >= WARN_LIMIT ? ' · 제외' : ''}</button></td>
 <td class="ops">${p.active ? html`<button type="button" class="btn small" data-act="off-person" data-id="${p.id}">휴무</button><button type="button" class="btn small" data-act="person-edit" data-id="${p.id}" data-key="pe-${p.id}">수정</button><button type="button" class="icon-btn" data-act="person-delete" data-id="${p.id}" aria-label="${p.name} 삭제">${icon('trash')}</button>` : html`<button type="button" class="btn small" data-act="person-restore" data-id="${p.id}">복원</button><button type="button" class="btn small danger-text" data-act="person-purge" data-id="${p.id}">개인정보 영구 삭제</button>`}</td></tr>`; })}</tbody></table>`;
 }
 on('people-tab', (el) => { ui.people.tab = el.dataset.v; render(); });
@@ -1789,14 +1794,16 @@ on('person-edit', (el) => personModal(el.dataset.id));
 function personModal(pid) {
   const p = pid && personOf(state, pid), t = p ? p.type : TYPE_IDS.includes(ui.people.tab) ? ui.people.tab : 'fixed';
   ui.offDrafts.person = offDraftFrom(p);
-  const before = () => ['name', 'type', 'kakao', 'phone', 'birth', 'gender'].map((f) => $('pf-' + f).value).join('\u0001');
+  const before = () => ['name', 'type', 'kakao', 'phone', 'birth', 'gender', 'contractStart', 'contractEnd'].map((f) => $('pf-' + f).value).join('\u0001');
   const el = openModal({ id: 'person', title: p ? '직원 정보 수정' : '인원 추가', body: html`<form id="pf" autocomplete="off"><div class="fields">
 <label>이름<input id="pf-name" maxlength="${LIMITS.name}" value="${p ? p.name : ''}" ${p ? '' : new Safe('autofocus')}></label>
 <label>근무 구분<select id="pf-type">${t === 'none' && html`<option value="">선택하세요</option>`}${TYPES.map((x) => html`<option value="${x.id}" ${x.id === t ? new Safe('selected') : ''}>${x.label}</option>`)}</select></label>
 <label>카카오톡 표시명<input id="pf-kakao" maxlength="${LIMITS.kakao}" placeholder="비우면 이름을 사용" value="${p ? p.kakao : ''}"></label>
 <label>전화번호<input id="pf-phone" type="tel" maxlength="${LIMITS.phone}" placeholder="010-0000-0000" value="${p ? p.phone : ''}"></label>
 <label>생년월일<input id="pf-birth" inputmode="numeric" placeholder="19950101" value="${p ? p.birth : ''}"></label>
-<label>성별<select id="pf-gender">${['', ...GENDERS].map((g) => html`<option value="${g}" ${p && p.gender === g ? new Safe('selected') : ''}>${g || '선택 안 함'}</option>`)}</select></label></div>
+<label>성별<select id="pf-gender">${['', ...GENDERS].map((g) => html`<option value="${g}" ${p && p.gender === g ? new Safe('selected') : ''}>${g || '선택 안 함'}</option>`)}</select></label>
+<label>계약 작성일<input id="pf-contractStart" type="date" value="${p ? p.contractStart : ''}"></label>
+<label>계약 만료일<input id="pf-contractEnd" type="date" value="${p ? p.contractEnd : ''}"></label></div>
 <p class="field-msg" id="pf-msg" role="alert"></p>
 <details class="fold" ${p ? '' : new Safe('open')}><summary><span>휴무 설정</span></summary><div class="fold-in"><div>${offEditor('person')}</div></div></details>
 ${p && html`<details class="fold"><summary><span>경고 이력</span><b>누적 ${warnCount(state, p.id)}회</b></summary><div class="fold-in">${warnHistory(p.id, false)}<button type="button" class="btn small" data-act="person-to-warn" data-id="${p.id}">경고 관리로 이동</button></div></details>`}
@@ -1809,9 +1816,9 @@ ${p && html`<details class="fold"><summary><span>경고 이력</span><b>누적 $
 on('person-to-warn', async (el) => { const id = el.dataset.id; if (await closeModal('person')) { ui.warn = { q: '', pid: id, history: false }; go('warnings'); } });
 on('person-save', async (el) => {
   const pid = el.dataset.id || null, old = pid && personOf(state, pid);
-  const r = checkStaffRows({ people: [], warnings: [] }, [{ name: $('pf-name').value || ' ', type: $('pf-type').value, phone: $('pf-phone').value, birth: $('pf-birth').value, gender: $('pf-gender').value, kakao: $('pf-kakao').value }], today)[0];
+  const r = checkStaffRows({ people: [], warnings: [] }, [{ name: $('pf-name').value || ' ', type: $('pf-type').value, phone: $('pf-phone').value, birth: $('pf-birth').value, gender: $('pf-gender').value, kakao: $('pf-kakao').value, contractStart: $('pf-contractStart').value, contractEnd: $('pf-contractEnd').value }], today)[0];
   const errs = r.blank ? { name: '이름을 입력하세요' } : r.errors, first = Object.keys(errs)[0];
-  ['name', 'type', 'phone', 'birth', 'kakao'].forEach((f) => $('pf-' + f).setAttribute('aria-invalid', String(Boolean(errs[f]))));
+  ['name', 'type', 'phone', 'birth', 'kakao', 'contractStart', 'contractEnd'].forEach((f) => $('pf-' + f).setAttribute('aria-invalid', String(Boolean(errs[f]))));
   $('pf-msg').textContent = first ? errs[first] : '';
   if (first) { $('pf-' + first).focus(); return; }
   const f = r.person, d = ui.offDrafts.person, digits = f.phone.replace(/\D/g, '');
@@ -1835,7 +1842,7 @@ on('person-save', async (el) => {
     if (!scope) return;
   }
   const ok = await changePerson(pid, `${f.name} 정보 수정`, (p) => {
-    Object.assign(p, { name: f.name, type: f.type, kakao: f.kakao, phone: f.phone, birth: f.birth, gender: f.gender });
+    Object.assign(p, { name: f.name, type: f.type, kakao: f.kakao, phone: f.phone, birth: f.birth, gender: f.gender, contractStart: f.contractStart, contractEnd: f.contractEnd });
     if (d.dirty) applyOffDraft(p, d);
   });
   if (!ok) return;
@@ -1853,7 +1860,7 @@ function addPerson(st, f, link) {
   const old = link && st.people.find((p) => !p.active && !p.purged && p.name === f.name), p = makePerson(f);
   if (!old) { st.people.push(p); return p; }
   st.people.splice(st.people.indexOf(old), 1);                            // 등록 순서상 맨 뒤로, ID와 이력은 유지
-  Object.assign(old, { ...p, id: old.id, phone: p.phone || old.phone, birth: p.birth || old.birth, gender: p.gender || old.gender, kakao: p.kakao || old.kakao });
+  Object.assign(old, { ...p, id: old.id, phone: p.phone || old.phone, birth: p.birth || old.birth, gender: p.gender || old.gender, kakao: p.kakao || old.kakao, contractStart: p.contractStart || old.contractStart, contractEnd: p.contractEnd || old.contractEnd });
   st.people.push(old); return old;
 }
 on('person-delete', async (el) => {
@@ -1870,23 +1877,23 @@ on('person-restore', (el) => { const p = personOf(state, el.dataset.id); commit(
 on('person-purge', async (el) => {
   const p = personOf(state, el.dataset.id);
   if (!(await ask('개인정보 영구 삭제', `${p.name} 님의 연락처·생년월일·성별·휴무·경고 기록을 완전히 지웁니다. 지난 근무표의 이름만 남고 되돌릴 수 없습니다.\n이미 받아 둔 백업 파일의 내용은 지워지지 않습니다.`, [{ label: '영구 삭제', value: true, kind: 'danger' }]))) return;
-  commit(`${p.name} 영구 삭제`, (st) => { const x = personOf(st, p.id); Object.assign(x, { phone: '', birth: '', gender: '', kakao: '', offRules: [], offDates: [], workDates: [], purged: true }); st.warnings = st.warnings.filter((w) => w.personId !== p.id); }, { undo: false });
+  commit(`${p.name} 영구 삭제`, (st) => { const x = personOf(st, p.id); Object.assign(x, { phone: '', birth: '', gender: '', kakao: '', contractStart: '', contractEnd: '', offRules: [], offDates: [], workDates: [], purged: true }); st.warnings = st.warnings.filter((w) => w.personId !== p.id); }, { undo: false });
   undoStack = []; autoBackups().forEach(safeStorage.del); render(); toast('영구 삭제했습니다');
 });
 
 /* ---------- 일괄 등록 (엑셀형 표) ---------- */
-const bulkBlank = (type) => ({ name: '', type: type || 'fixed', phone: '', birth: '', gender: '', kakao: '', weekly: '', offDates: '' });
+const bulkBlank = (type) => ({ name: '', type: type || 'fixed', phone: '', birth: '', gender: '', kakao: '', weekly: '', offDates: '', contractStart: '', contractEnd: '' });
 const bulkCount = () => ui.bulk.rows.filter((r) => STAFF_COLS.some((c) => c !== 'type' && String(r[c]).trim())).length;
 on('bulk-open', () => { ui.people.bulk = true; if (!ui.bulk.rows.length) { const t = TYPE_IDS.includes(ui.people.tab) ? ui.people.tab : 'fixed'; ui.bulk.rows = Array.from({ length: 5 }, () => bulkBlank(t)); } go('people'); });
 on('bulk-back', () => { ui.people.bulk = false; render(); });
 function viewBulk() {
   return html`<div class="toolbar"><button type="button" class="btn" data-act="bulk-back">${icon('left')}인원 목록</button><div class="row"><button type="button" class="btn" data-act="bulk-clear">표 비우기</button></div></div>
-<p class="help">엑셀에서 복사해 아무 칸에나 붙여넣으세요. 열 순서는 <b>이름 · 구분 · 전화번호 · 생년월일 · 성별 · 카톡 표시명 · 고정휴무 · 개별휴무</b>이며, 제목 줄이 있으면 제목에 맞춰 넣습니다. Enter를 누르면 아래 줄로 이동합니다.</p>
+<p class="help">엑셀에서 복사해 아무 칸에나 붙여넣으세요. 열 순서는 <b>이름 · 구분 · 전화번호 · 생년월일 · 성별 · 카톡 표시명 · 고정휴무 · 개별휴무 · 계약 작성일 · 계약 만료일</b>이며, 제목 줄이 있으면 제목에 맞춰 넣습니다. Enter를 누르면 아래 줄로 이동합니다.</p>
 <div class="table-wrap grid-wrap" data-scroll="bulk"><table class="grid bulk"><thead><tr><th>번호</th>${STAFF_COLS.map((c) => html`<th>${STAFF_COL_LABEL[c]}</th>`)}<th><span class="sr">삭제</span></th></tr></thead><tbody id="bulk-body">${bulkRows()}</tbody></table></div>
 <div class="toolbar sticky-foot"><div class="row"><button type="button" class="btn" data-act="bulk-add" data-n="1">${icon('plus')}한 줄 추가</button><button type="button" class="btn" data-act="bulk-add" data-n="10">10줄 추가</button></div><p id="bulk-msg" role="status"></p><div class="row"><button type="button" class="btn" data-act="bulk-save" data-again="1">저장 후 계속 추가</button><button type="button" class="btn primary" data-act="bulk-save">일괄 저장</button></div></div>`;
 }
 function bulkRows() {
-  const ph = { name: '홍길동', phone: '010-0000-0000', birth: '19950101', kakao: '선택', weekly: '토,일', offDates: '2026-12-25' };
+  const ph = { name: '홍길동', phone: '010-0000-0000', birth: '19950101', kakao: '선택', weekly: '토,일', offDates: '2026-12-25', contractStart: '2026-01-02', contractEnd: '2026-12-31' };
   return ui.bulk.rows.map((r, i) => html`<tr data-row="${i}"><td class="no">${i + 1}</td>${STAFF_COLS.map((c) => html`<td data-l="${STAFF_COL_LABEL[c]}">${c === 'type' ? html`<select data-change="bulk-cell" data-r="${i}" data-c="type" data-key="b-${i}-type" aria-label="${i + 1}행 근무 구분">${!TYPE_IDS.includes(r.type) && html`<option value="${r.type}" selected>${r.type || '선택'}</option>`}${TYPES.map((t) => html`<option value="${t.id}" ${t.id === r.type ? new Safe('selected') : ''}>${t.short}</option>`)}</select>`
     : c === 'gender' ? html`<select data-change="bulk-cell" data-r="${i}" data-c="gender" data-key="b-${i}-gender" aria-label="${i + 1}행 성별">${!['', ...GENDERS].includes(r.gender) && html`<option value="${r.gender}" selected>${r.gender}</option>`}${['', ...GENDERS].map((g) => html`<option value="${g}" ${g === r.gender ? new Safe('selected') : ''}>${g || '—'}</option>`)}</select>`
       : html`<input data-in="bulk-cell" data-r="${i}" data-c="${c}" data-key="b-${i}-${c}" value="${r[c]}" placeholder="${i === 0 ? ph[c] : ''}" aria-label="${i + 1}행 ${STAFF_COL_LABEL[c]}" ${c === 'phone' || c === 'birth' ? new Safe('inputmode="numeric"') : ''} enterkeyhint="next">`}</td>`)}<td class="ops"><button type="button" class="icon-btn" data-act="bulk-del" data-r="${i}" aria-label="${i + 1}행 삭제">${icon('x')}</button></td></tr><tr class="row-msg" data-msg="${i}" hidden><td></td><td colspan="${STAFF_COLS.length + 1}"></td></tr>`);
@@ -1916,7 +1923,7 @@ on('bulk-del', async (el) => {
 on('bulk-clear', async () => { if (bulkCount() && !(await ask('표 비우기', `입력 중인 ${bulkCount()}명을 모두 지울까요?`, [{ label: '비우기', value: true, kind: 'danger' }]))) return; ui.bulk.rows = Array.from({ length: 5 }, () => bulkBlank()); ui.bulk.checked = false; render(); });
 function bulkPaste(text, r0, c0) {
   let rows = parseTable(text); if (!rows.length) return;
-  const head = rows[0].map((h) => { const t = h.replace(/\s/g, ''); return /^(이름|성명)$/.test(t) ? 'name' : /구분|유형/.test(t) ? 'type' : /전화|연락|휴대/.test(t) ? 'phone' : /생년|생일/.test(t) ? 'birth' : /성별/.test(t) ? 'gender' : /카톡|카카오|표시명/.test(t) ? 'kakao' : /고정휴무|휴무요일/.test(t) ? 'weekly' : /개별휴무|휴무일/.test(t) ? 'offDates' : null; });
+  const head = rows[0].map((h) => { const t = h.replace(/\s/g, ''); return /^(이름|성명)$/.test(t) ? 'name' : /구분|유형/.test(t) ? 'type' : /전화|연락|휴대/.test(t) ? 'phone' : /생년|생일/.test(t) ? 'birth' : /성별/.test(t) ? 'gender' : /카톡|카카오|표시명/.test(t) ? 'kakao' : /고정휴무|휴무요일/.test(t) ? 'weekly' : /개별휴무|휴무일/.test(t) ? 'offDates' : /만료|종료/.test(t) ? 'contractEnd' : /계약|작성일/.test(t) ? 'contractStart' : null; });
   let cols;
   if (head.includes('name')) { cols = head; rows = rows.slice(1); r0 = 0; while (r0 < ui.bulk.rows.length && STAFF_COLS.some((c) => c !== 'type' && String(ui.bulk.rows[r0][c]).trim())) r0++; } else cols = STAFF_COLS.slice(c0);
   const base = ui.bulk.rows[Math.min(r0, ui.bulk.rows.length - 1)];
@@ -2025,6 +2032,59 @@ function offByMonth() {
   const dates = monthDates(ui.month);
   return html`<div class="table-wrap matrix" data-scroll="offm"><table><thead><tr><th class="stick">이름</th>${dates.map((k) => html`<th class="d${dow(k)}">${+k.slice(8)}<small>${WEEK[dow(k)]}</small></th>`)}<th class="n">합계</th></tr></thead><tbody>${activePeople(state).map((p) => { const ks = dates.map((k) => offKind(p, k)), worked = new Set(assignedDates(state, p.id, dates[0])); return html`<tr><td class="stick"><button type="button" class="link" data-act="off-person" data-id="${p.id}">${p.name}</button></td>${ks.map((o, i) => html`<td class="${o ? 'o-' + o : ''} ${o && worked.has(dates[i]) ? 'o-conf' : ''}" title="${dayLabel(dates[i])} ${o ? OFF_LABEL[o] : ''}">${o ? (worked.has(dates[i]) ? '충돌' : '휴') : ''}</td>`)}<td class="n"><b>${ks.filter(Boolean).length}</b></td></tr>`; })}</tbody></table></div>`;
 }
+
+/* ============================================================
+ * 근로계약: 작성일·만료일 관리, 만료 하루 전·당일 알림
+ * ============================================================ */
+const contractLeft = (p) => (p.contractEnd ? Math.round((Date.parse(p.contractEnd) - Date.parse(today)) / 86400e3) : null);
+const contractText = (n) => (n < 0 ? `${-n}일 지남` : n === 0 ? '오늘 만료' : n === 1 ? '내일 만료' : `D-${n}`);
+const contractTag = (p) => { const n = contractLeft(p); return n != null && n <= 30 && html` <span class="tag ${n <= 0 ? 'bad' : n === 1 ? 'warn' : 'muted'}">${contractText(n)}</span>`; };
+const byContract = (a, b) => (a.contractEnd || '9') < (b.contractEnd || '9') ? -1 : (a.contractEnd || '9') > (b.contractEnd || '9') ? 1 : a.name.localeCompare(b.name, 'ko');
+const contractDue = (max = 1) => activePeople(state).filter((p) => { const n = contractLeft(p); return n != null && n <= max; }).sort(byContract);
+function contractBanner() {
+  const due = contractDue(); if (!due.length) return '';
+  const part = (label, f) => { const l = due.filter((p) => f(contractLeft(p))); return l.length > 0 && html`<span><b>${label}</b> ${l.slice(0, 5).map((p) => p.name).join(', ')}${l.length > 5 ? ` 외 ${l.length - 5}명` : ''}</span>`; };
+  return html`<div class="banner ${due.some((p) => contractLeft(p) <= 0) ? 'bad' : 'warn'}" id="contract-banner"><b>근로계약 만료</b>${part('오늘', (n) => n === 0)}${part('내일', (n) => n === 1)}${part('지남', (n) => n < 0)}<button type="button" class="btn small" data-act="contract-open" data-key="contract-banner">계약일 관리</button></div>`;
+}
+/* 하루 전·당일에 프로그램을 열면 한 번 창으로 알린다 (기기마다 하루 한 번, 새로 해당된 사람이 생기면 다시) */
+const CONTRACT_SEEN = () => storeKey() + ':contract-seen';
+const contractSeen = () => { try { const s = JSON.parse(safeStorage.get(CONTRACT_SEEN())); return s && s.date === today ? s.ids : []; } catch { return []; } };
+const contractKey = (p) => p.id + p.contractEnd;
+const markContractSeen = () => writeStorage(CONTRACT_SEEN(), JSON.stringify({ date: today, ids: contractDue().map(contractKey) }));
+async function notifyContracts() {
+  if (blocked || modals.length || guide || hasUnsaved() || document.visibilityState !== 'visible') return;
+  const list = contractDue().filter((p) => contractLeft(p) >= 0), seen = contractSeen(); if (list.every((p) => seen.includes(contractKey(p)))) return;
+  markContractSeen();
+  if (await ask('근로계약 만료 알림', '계약을 갱신했다면 새 만료일을 넣어 주세요.', [{ label: '계약일 관리', value: true, kind: 'primary' }], html`<table class="plain contract-alert"><tbody>${list.map((p) => html`<tr><td><b>${p.name}</b></td><td>${typeTag(p.type)}</td><td>${dayLabel(p.contractEnd)}</td><td>${contractTag(p)}</td></tr>`)}</tbody></table>`, '확인')) openContracts();
+}
+function startContracts() { setInterval(notifyContracts, 1500); }
+
+let contractUi = null;
+function openContracts() {
+  contractUi = { q: '', edits: {} };
+  openModal({ id: 'contract', title: '근로계약일 관리', size: 'wide', body: html`<p class="help">만료일 <b>하루 전</b>과 <b>당일</b>에 알려 드립니다. 만료가 가까운 순서입니다.</p><input type="search" id="ct-q" data-in="ct-q" placeholder="이름 검색" aria-label="직원 검색"><div id="ct-list" data-scroll="contract"></div><p class="field-msg" id="ct-msg" role="alert"></p>`,
+    foot: html`<span class="grow"></span><button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn primary" data-act="ct-save" data-key="ct-save">저장</button>`,
+    beforeClose: async () => !contractChanges().length || Boolean(await ask('저장하지 않은 변경이 있어요', '입력한 계약일을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])), onClose: () => { contractUi = null; render(); } });
+  drawContracts();
+}
+const contractValue = (p) => ({ contractStart: p.contractStart, contractEnd: p.contractEnd, ...contractUi.edits[p.id] });
+const contractChanges = () => activePeople(state).filter((p) => { const v = contractValue(p); return v.contractStart !== p.contractStart || v.contractEnd !== p.contractEnd; });
+function drawContracts() {
+  const list = activePeople(state).filter((p) => p.name.includes(contractUi.q.trim())).sort(byContract);
+  const input = (p, f, l) => html`<td data-l="${l}"><input type="date" data-in="ct-date" data-id="${p.id}" data-f="${f}" data-key="ct-${p.id}-${f}" value="${contractValue(p)[f]}" aria-label="${p.name} ${l}"></td>`;
+  fill('ct-list', list.length ? html`<table class="cards contracts"><thead><tr><th>이름</th><th>구분</th><th>계약 작성일</th><th>계약 만료일</th><th>상태</th></tr></thead><tbody>${list.map((p) => html`<tr><td class="lead"><b>${p.name}</b></td><td data-l="구분">${typeTag(p.type)}</td>${input(p, 'contractStart', '계약 작성일')}${input(p, 'contractEnd', '계약 만료일')}<td data-l="상태">${p.contractEnd ? contractTag(p) || contractText(contractLeft(p)) : html`<span class="muted">미입력</span>`}</td></tr>`)}</tbody></table>` : html`<p class="muted pad">${contractUi.q ? '검색 결과가 없습니다.' : '등록된 직원이 없습니다.'}</p>`);
+}
+on('contract-open', openContracts);
+onInput('ct-q', (el) => { contractUi.q = el.value; drawContracts(); });
+onInput('ct-date', (el) => { contractUi.edits[el.dataset.id] = { ...contractUi.edits[el.dataset.id], [el.dataset.f]: el.value }; $('ct-msg').textContent = ''; el.setAttribute('aria-invalid', 'false'); });
+on('ct-save', async () => {
+  const list = contractChanges(), bad = list.find((p) => { const v = contractValue(p); return [v.contractStart, v.contractEnd].some((d) => d && !isDate(d)) || (v.contractStart && v.contractEnd && v.contractEnd < v.contractStart); });
+  if (bad) { contractUi.q = ''; $('ct-q').value = ''; drawContracts(); $('ct-msg').textContent = `${bad.name} 님의 만료일이 작성일보다 빠르거나 날짜가 잘못되었습니다.`; const i = document.querySelector(`[data-key="ct-${bad.id}-contractEnd"]`); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
+  if (!list.length) { toast('바뀐 내용이 없습니다'); return; }
+  const next = list.map((p) => [p.id, contractValue(p)]);
+  if (!commit(`계약일 ${list.length}명 저장`, (st) => { for (const [id, v] of next) Object.assign(personOf(st, id), v); })) return;
+  markContractSeen(); contractUi.edits = {}; await closeModal('contract', true); toast(`${list.length}명의 계약일을 저장했습니다`, 'ok');
+});
 
 /* ============================================================
  * PC·휴대폰 실시간 연동 (Firebase 인증 + 실시간 데이터베이스, REST)
@@ -2176,7 +2236,7 @@ function syncPanel() {
   if (!SYNC || demoMode) return '';
   const m = syncMeta();
   return html`<section class="panel sync-panel" id="sync-panel"><div class="panel-head"><h2>PC · 휴대폰 실시간 연동</h2></div>${m ? html`<div id="sync-now">${syncStatusView()}</div><p>${m.email}</p>${syncUi.status === 'login' && syncForm(m.email)}<div class="row end"><button type="button" class="btn" data-act="sync-logout">이 기기 연동 끄기</button><button type="button" class="btn" data-act="sync-run">지금 맞추기</button></div>`
-    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다. 로그인은 기기마다 한 번만 하면 유지됩니다. 아이폰은 사파리와 홈 화면 아이콘이 따로라서 <b>홈 화면 아이콘으로 열어</b> 로그인하세요.</p>${syncForm()}`}<p class="muted">전화번호·생년월일·성별은 올리지 않고 입력한 기기에만 둡니다. 이름, 근무표, 출결, 경고 기록은 연동됩니다.</p></section>`;
+    : html`<p>PC와 휴대폰에서 같은 계정으로 로그인하면 한쪽에서 저장한 내용이 다른 쪽에 바로 나타납니다. 로그인은 기기마다 한 번만 하면 유지됩니다. 아이폰은 사파리와 홈 화면 아이콘이 따로라서 <b>홈 화면 아이콘으로 열어</b> 로그인하세요.</p>${syncForm()}`}<p class="muted">전화번호·생년월일·성별은 올리지 않고 입력한 기기에만 둡니다. 이름, 근무표, 출결, 경고 기록, 계약일은 연동됩니다.</p></section>`;
 }
 on('sync-open', () => { if (syncUi.status === 'conflict') { syncUi.later = false; syncNow(); } else go('backup'); });
 on('sync-run', () => { syncUi.later = false; syncNow(); });
@@ -2265,6 +2325,7 @@ const GUIDES = {
   people: [
     ['#view [data-act="people-tab"]', '구분별로 보기', '고정·셔틀·자차·가용으로 나눠 봅니다. 숫자는 인원수입니다.'],
     ['#view [data-act="person-new"]', '한 명 추가', '이름과 구분만 넣어도 등록됩니다. 나머지는 나중에 채워도 됩니다.'],
+    ['[data-key="contract-open"]', '근로계약일', '직원별 계약 작성일과 만료일을 한 번에 넣습니다. 만료 하루 전과 당일에 알려 드립니다.'],
     ['#view .toolbar [data-act="bulk-open"]', '여러 명 한 번에', '엑셀 표를 복사해 그대로 붙여넣으세요.'],
     ['#pp-q', '검색', '이름, 표시명, 전화번호로 찾습니다.'],
     ['#people-table [data-act="off-person"]', '휴무 정하기', '그 직원의 휴무 달력으로 바로 이동합니다.'],
@@ -2868,9 +2929,9 @@ on('share-view', () => {
 });
 on('share-app', async () => {
   const personal = $('sh-personal').checked;
-  if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·표시명과 경고, 지각·결근 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
+  if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·표시명·계약일과 경고, 지각·결근 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
   const data = clone(state); data.trash = [];
-  if (!personal) { stripPersonal(data); data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); d.roster.forEach((e) => { delete e.ex; delete e.att; }); } }
+  if (!personal) { stripPersonal(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); d.roster.forEach((e) => { delete e.ex; delete e.att; }); } }
   const payload = JSON.stringify({ uid: newId('s'), data }).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   download(`물류센터_통합근무관리_${today}${personal ? '_개인정보포함' : ''}.html`, appSource(payload), 'text/html;charset=utf-8'); toast('프로그램 파일을 저장했습니다', 'ok');
 });
@@ -2886,7 +2947,7 @@ function appSource(payload) {
 function start() {
   const h = location.hash.slice(1); if (PAGES[h]) ui.page = h;
   $('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 50 * 1024 * 1024) { tell('파일이 너무 큽니다', '이 프로그램의 백업 파일이 맞는지 확인하세요.'); return; } let text = ''; try { text = await f.text(); } catch { text = ''; } restoreText(text, f.name); });
-  bindEvents(); loadState(); render(); startSync();
+  bindEvents(); loadState(); render(); startSync(); startContracts();
 }
 start();
 
