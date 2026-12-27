@@ -14,7 +14,7 @@
 <meta name="apple-mobile-web-app-title" content="출결관리">
 <meta name="theme-color" content="#FFFFFF">
 <style id="app-style">
-:root{--ink:#18212f;--ink2:#56627a;--ink3:#7a8599;--line:#e3e8ef;--line2:#cfd7e2;--soft:#f6f8fb;--blue:#1f5fd0;--blue-d:#184ca8;--blue-s:#edf3fd;--bad:#c62f2f;--bad-s:#fdf0ef;--ok:#17784a;--ok-s:#ebf7f0;--warn:#a85b00;--warn-s:#fff5e6;--c-fixed:#1f5fd0;--c-shuttle:#0f9d8a;--c-car:#d98200;--c-avail:#8a4fd0;--c-none:#8b95a6;--r:6px;color-scheme:light}
+:root{--ot:#5a35b8;--ot-s:#f3eefe;--ink:#18212f;--ink2:#56627a;--ink3:#7a8599;--line:#e3e8ef;--line2:#cfd7e2;--soft:#f6f8fb;--blue:#1f5fd0;--blue-d:#184ca8;--blue-s:#edf3fd;--bad:#c62f2f;--bad-s:#fdf0ef;--ok:#17784a;--ok-s:#ebf7f0;--warn:#a85b00;--warn-s:#fff5e6;--c-fixed:#1f5fd0;--c-shuttle:#0f9d8a;--c-car:#d98200;--c-avail:#8a4fd0;--c-none:#8b95a6;--r:6px;color-scheme:light}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;word-break:keep-all;overflow-wrap:anywhere}
@@ -136,6 +136,12 @@ button.save-state{border:0;background:none;padding:6px;cursor:pointer;font:inher
 .contracts input[type=date]{min-width:136px}.contract-alert td{padding:9px 6px}#ct-list{margin-top:10px}
 .ct-alert{display:grid;gap:9px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:var(--r)}.ct-alert .muted{margin:0}.ct-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ct-time input{width:150px;min-height:40px}
 .calls{display:inline-flex;gap:6px}.calls a.btn{text-decoration:none}.sheet-bar .row{align-items:center}.sheet-un{flex-wrap:wrap}@media(min-width:641px){table.sheet th,table.sheet td{padding:8px 12px;border-bottom:1px solid var(--line)}}.sheet .total td{background:var(--soft);font-weight:600}.warn-text{color:var(--warn)}
+.tag.ot,.cell-ot{background:var(--ot);color:#fff}button.tag.ot{border:0;cursor:pointer;min-height:26px}.ot-text{color:var(--ot)}sup.ot{color:var(--ot);font-weight:700}.legend .ot::before{background:var(--ot)}
+button.cell.has-ot,button.cell.has-ot:hover{background:var(--ot-s)}.cell-ot{align-self:flex-end;margin-top:3px;padding:1px 7px;border-radius:4px;font-size:12px;font-weight:600;white-space:nowrap}.date-btn.ot,.date-btn.ot:hover{background:var(--ot);border-color:var(--ot);color:#fff;font-weight:600}
+.att-shift .fold-in{display:grid;gap:9px}.att-fill{display:grid;gap:7px;padding:10px 12px;margin:8px 0;border:1px solid var(--line);border-radius:var(--r)}.att-shift .row,.att-fill .row{display:flex;gap:8px 14px;flex-wrap:wrap;align-items:center}.att-fill{background:var(--soft)}.tm{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);white-space:nowrap}.tm input{width:128px;color:var(--ink)}.tm select{color:var(--ink)}#att-keep[hidden]{display:none}
+.att-row{flex-wrap:wrap}.att-times{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding-bottom:4px}.att-note{display:inline-flex;gap:6px;flex-wrap:wrap}.ot-list section{padding:12px 0;border-bottom:1px solid var(--line)}.ot-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}.ot-days{display:flex;flex-wrap:wrap;gap:6px}.ot-days .chip{display:inline-flex;gap:8px;align-items:center}.ot-days .chip b{font-weight:500}.ot-days .chip small{margin:0}.ot-days .ot-text{font-weight:600}
+.print-stage{position:fixed;left:-20000px;top:0;background:#fff}.print-pages{display:grid;gap:14px}.print-pages figure{margin:0}.print-pages img{display:block;width:100%;height:auto;border:1px solid var(--line2)}.print-pages figcaption{text-align:center;font-size:12px;color:var(--ink3);margin-top:4px}
+.print-kind{margin-bottom:10px}
 /* 모달 */
 .overlay{position:fixed;inset:0;background:rgba(20,30,48,.42);z-index:100;display:grid;place-items:center;padding:20px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(18,30,52,.2)}.modal.wide{width:min(780px,100%);height:calc(100dvh - 40px);max-height:920px}.modal.small{width:min(500px,100%)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:16px}.modal-body{padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;flex:1}.modal-foot{display:flex;gap:8px;padding:11px 18px;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end;align-items:center}.ask-msg{white-space:pre-line;margin-bottom:8px}.day-nav{display:flex;align-items:center;gap:4px}
@@ -172,6 +178,7 @@ table.batch tr:not(.row-msg){grid-template-columns:repeat(3,1fr)!important}table
 @media(max-width:640px){table.contracts tr{grid-template-columns:minmax(0,1fr)}table.contracts td[data-l]::before{flex-basis:76px}.contracts input[type=date]{flex:1;min-width:0;width:100%;min-height:42px;-webkit-appearance:none;appearance:none}}
 @media print{.pr-sheet table{table-layout:fixed}.pr-sheet th,.pr-sheet td{padding:2px 1px;font-size:9px;overflow-wrap:anywhere}.pr-sheet th{text-align:center}.pr-sheet td:last-child{min-width:0}.pr-sheet .nm{width:20mm}.pr-sheet .tp{width:10mm}.pr-sheet .ct{width:9mm}.pr-sheet .c{text-align:center}}
 @media(max-width:640px){table.sheet .wide{grid-column:1/-1}.cand:has(.calls)::after{content:"";flex-basis:100%;order:1}.cand .calls{order:2}.cand:has(.calls)>.btn{order:3;margin-left:auto}}
+@media(max-width:640px){.cell-ot{align-self:flex-start;font-size:10px;padding:0 3px;letter-spacing:-.05em}.tm input{width:auto;min-width:104px;padding:7px 8px;-webkit-appearance:none;appearance:none}.att-times{gap:6px 10px}.att-shift .row,.att-fill .row{gap:8px 10px}#attend .tm:has(input){flex:1 1 calc(50% - 5px);min-width:0}#attend .tm input{flex:1;min-width:0;width:100%}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -188,7 +195,7 @@ const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 11;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 12;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, kakao: 50, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -254,7 +261,7 @@ const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
   notice: { body: DEFAULT_TEMPLATE, style: 0, personal: PERSONAL_TEMPLATE },
-  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' } },
+  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 } },
 });
 const blankDay = () => ({ volume: null, chuteRaw: null, need: null, unavailable: [], roster: [], mode: 'auto', exceptions: [], offSnap: [], savedAt: null });
 
@@ -286,6 +293,27 @@ const ATT = [['ok', '출근'], ['late', '지각'], ['absent', '결근']];
 const present = (e) => e.att !== 'absent';
 const workers = (d) => d.roster.filter(present);
 const hasAtt = (d) => Boolean(d) && d.roster.some((e) => e.att);
+
+/* ---------- 출퇴근 시각과 잔업 ---------- */
+const toMin = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+/** 기준 퇴근보다 min분 이상 늦으면 넘은 시간 전체(분). 자정을 넘긴 퇴근과 야간조도 계산한다 */
+function overtimeOf(s, out) {
+  if (!isTime(s.start) || !isTime(s.end) || !isTime(out)) return 0;
+  const a = toMin(s.start), end = toMin(s.end) + (toMin(s.end) <= a ? 1440 : 0), o = toMin(out) + (toMin(out) <= a ? 1440 : 0);
+  return o - end >= s.min ? o - end : 0;
+}
+const durText = (n) => [n >= 60 && `${Math.floor(n / 60)}시간`, n % 60 && `${n % 60}분`].filter(Boolean).join(' ') || '0분';
+const durHours = (n) => Number((n / 60).toFixed(2));
+const cleanShift = (s) => (isObj(s) && isTime(s.start) && isTime(s.end) && Number.isInteger(s.min) && s.min >= 1 && s.min <= 240 ? { start: s.start, end: s.end, min: s.min } : null);
+function overtimeRows(st, ym) {
+  const rows = new Map();
+  for (const k of Object.keys(st.days).filter((x) => x.startsWith(ym)).sort()) for (const e of workers(st.days[k])) {
+    if (!e.ot) continue; const key = e.id || 'name:' + e.name, p = e.id && personOf(st, e.id);
+    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, min: 0, days: [] });
+    const r = rows.get(key); r.min += e.ot; r.days.push({ date: k, min: e.ot, in: e.in || '', out: e.out || '' });
+  }
+  return [...rows.values()].sort((a, b) => b.min - a.min || a.name.localeCompare(b.name, 'ko'));
+}
 
 /* ---------- 연속 근무 제한 ---------- */
 const STREAK_CHOICES = [0, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -417,14 +445,14 @@ function conflictEntries(st, date, roster = st.days[date]?.roster || [], unavail
 const lockedEntries = (st, date, today) => (date < today ? [] : (st.days[date]?.roster || []).filter((e) => e.id && isLocked(st, e.id) && !st.days[date].exceptions.some((x) => x.id === e.id)));
 function dayInfo(st, date, today) {
   const d = st.days[date];
-  if (!d) return { date, exists: false, status: 'empty', volume: null, chuteRaw: null, chute: null, need: null, assigned: 0, shortage: 0, over: 0, conflicts: [], locked: [], counts: {} };
+  if (!d) return { date, exists: false, status: 'empty', volume: null, chuteRaw: null, chute: null, need: null, assigned: 0, shortage: 0, over: 0, conflicts: [], locked: [], counts: {}, ot: 0, otMin: 0 };
   const list = workers(d), assigned = list.length, need = d.need;
   const shortage = need == null ? 0 : Math.max(0, need - assigned);
   const conflicts = conflictEntries(st, date), locked = lockedEntries(st, date, today);
   const counts = {};
   for (const e of list) counts[e.type] = (counts[e.type] || 0) + 1;
   const status = conflicts.length ? 'conflict' : need == null && !assigned ? 'nostaff' : need > 0 && !assigned ? 'unassigned' : shortage ? 'short' : 'ok';
-  return { date, exists: true, status, volume: d.volume, chuteRaw: d.chuteRaw, chute: d.chuteRaw == null ? null : scaled(d.chuteRaw), need, assigned, shortage, over: need == null ? 0 : Math.max(0, assigned - need), conflicts, locked, counts, mode: d.mode };
+  return { ot: list.filter((e) => e.ot).length, otMin: list.reduce((n, e) => n + (e.ot || 0), 0), date, exists: true, status, volume: d.volume, chuteRaw: d.chuteRaw, chute: d.chuteRaw == null ? null : scaled(d.chuteRaw), need, assigned, shortage, over: need == null ? 0 : Math.max(0, assigned - need), conflicts, locked, counts, mode: d.mode };
 }
 const STATUS = {
   empty: { label: '미입력', cls: 'muted' }, nostaff: { label: '인원 미입력', cls: 'warn' }, unassigned: { label: '미배정', cls: 'warn' },
@@ -452,9 +480,9 @@ function monthSheet(st, ym, today) {
   const dates = Object.keys(st.days).filter((k) => k.startsWith(ym) && k <= today && st.days[k].roster.length).sort(), rows = new Map(), last = monthDates(ym).filter((k) => k <= today).pop() || '';
   for (const k of dates) for (const e of st.days[k].roster) {
     const key = e.id || 'name:' + e.name, p = e.id && personOf(st, e.id);
-    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, work: 0, late: 0, absent: 0, marks: {} });
+    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, work: 0, late: 0, absent: 0, ot: 0, otMin: 0, marks: {}, ots: {} });
     const r = rows.get(key); if (r.marks[k]) continue;
-    r.marks[k] = e.att || 'ok'; if (e.att === 'absent') r.absent++; else { r.work++; if (e.att === 'late') r.late++; }
+    r.marks[k] = e.att || 'ok'; if (e.att === 'absent') r.absent++; else { r.work++; if (e.att === 'late') r.late++; if (e.ot) { r.ot++; r.otMin += e.ot; r.ots[k] = e.ot; } }
   }
   const at = (t) => { const i = TYPE_IDS.indexOf(t); return i < 0 ? 9 : i; };
   return { ym, dates, until: last, unchecked: dates.filter((k) => !hasAtt(st.days[k])), rows: [...rows.values()].sort((a, b) => at(a.type) - at(b.type) || a.name.localeCompare(b.name, 'ko')) };
@@ -472,7 +500,7 @@ function personStats(st, ym) {
   const end = ym + '-32', rows = new Map();
   const get = (id, name, type) => {
     const key = id || 'name:' + name;
-    if (!rows.has(key)) rows.set(key, { key, id, name, type, month: 0, total: 0, last: '', dates: [], late: 0, absent: 0, active: false });
+    if (!rows.has(key)) rows.set(key, { key, id, name, type, month: 0, total: 0, last: '', dates: [], late: 0, absent: 0, ot: 0, otMin: 0, otDates: [], active: false });
     return rows.get(key);
   };
   for (const p of activePeople(st)) get(p.id, p.name, p.type).active = true;
@@ -484,6 +512,7 @@ function personStats(st, ym) {
       if (!k.startsWith(ym)) continue;
       if (e.att === 'absent') { r.absent++; continue; }
       if (e.att === 'late') r.late++;
+      if (e.ot) { r.ot++; r.otMin += e.ot; r.otDates.push(k); }
       r.month++; r.dates.push(k);
     }
   }
@@ -752,13 +781,13 @@ function sanitizeState(src) {
       seen.add(key);
       const x = { id, name: str(e.name, LIMITS.name), type: TYPE_IDS.includes(e.type) ? e.type : 'none', src: e.src === 'manual' ? 'manual' : 'auto' };
       if (e.ex) x.ex = true;
-      if (ATT.some(([v]) => v === e.att)) x.att = e.att;
+      if (ATT.some(([v]) => v === e.att)) { x.att = e.att; if (e.att !== 'absent') { if (isTime(e.in)) x.in = e.in; if (isTime(e.out)) { x.out = e.out; if (Number.isInteger(e.ot) && e.ot > 0 && e.ot <= 1440) x.ot = e.ot; } } }
       out.roster.push(x);
     }
     out.unavailable = uniq((Array.isArray(d.unavailable) ? d.unavailable : []).filter((x) => ids.has(x)));
     out.exceptions = (Array.isArray(d.exceptions) ? d.exceptions : []).filter((x) => isObj(x) && ids.has(x.id)).map((x) => ({ id: x.id, name: str(x.name, LIMITS.name), at: stamp(x.at) }));
     out.offSnap = (Array.isArray(d.offSnap) ? d.offSnap : []).filter((x) => isObj(x) && typeof x.name === 'string').map((x) => ({ id: ids.has(x.id) ? x.id : null, name: str(x.name, LIMITS.name) }));
-    out.mode = d.mode === 'manual' ? 'manual' : 'auto'; out.savedAt = stamp(d.savedAt);
+    out.mode = d.mode === 'manual' ? 'manual' : 'auto'; out.savedAt = stamp(d.savedAt); const sh = cleanShift(d.shift); if (sh) out.shift = sh;
     return out;
   };
   for (const [k, d] of Object.entries(src.days)) { if (!isDate(k)) { notes.push(`잘못된 날짜 항목 제외: ${String(k).slice(0, 20)}`); continue; } st.days[k] = cleanDay(k, d); }
@@ -768,6 +797,7 @@ function sanitizeState(src) {
   }
   for (const t of Array.isArray(src.trash) ? src.trash : []) if (isObj(t) && isDate(t.date)) { try { st.trash.push({ id: okId(t.id) ? t.id : newId('t'), date: t.date, at: stamp(t.at), day: cleanDay(t.date, t.day) }); } catch { /* 손상된 보관 항목은 버림 */ } }
   if (isObj(src.notice)) { if (typeof src.notice.body === 'string' && src.notice.body.trim()) st.notice.body = src.notice.body.slice(0, 5000); if ([0, 1, 2].includes(src.notice.style)) st.notice.style = src.notice.style; if (typeof src.notice.personal === 'string' && src.notice.personal.trim()) st.notice.personal = src.notice.personal.slice(0, 5000); }
+  if (isObj(src.settings)) st.settings.work = cleanShift(src.settings.work) || st.settings.work;
   if (isObj(src.settings) && isObj(src.settings.contractAlert)) { const a = src.settings.contractAlert; if (Array.isArray(a.days)) st.settings.contractAlert.days = CONTRACT_DAYS.filter((n) => a.days.includes(n)); if (isTime(a.time)) st.settings.contractAlert.time = a.time; }
   if (isObj(src.settings)) { st.settings.centerName = str(src.settings.centerName, 40) || '물류센터'; st.settings.lastBackupAt = stamp(src.settings.lastBackupAt); if (src.settings.adminId === 'none' || st.people.some((p) => p.id === src.settings.adminId)) st.settings.adminId = src.settings.adminId; const f = src.settings.flowRatio; if (isObj(f) && validRatio(f.shuttle) && validRatio(f.car)) st.settings.flowRatio = { shuttle: f.shuttle, car: f.car }; const k = src.settings.streak; if (isObj(k) && STREAK_CHOICES.includes(k.max)) st.settings.streak = { max: k.max, fixed: k.fixed === true }; }
   return { state: st, notes };
@@ -1062,6 +1092,7 @@ async function copyText(text) {
   t.remove(); return ok;
 }
 function printDoc(content, landscape) {
+  if (phonePrint()) { openPhonePrint(content, landscape); return; }
   fill('print-root', content);
   $('print-page').textContent = `@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:10mm}`;
   window.print();
@@ -1263,15 +1294,15 @@ on('warn-person', (el) => { ui.warn = { q: '', pid: el.dataset.id, history: fals
  * ============================================================ */
 function viewCalendar() {
   const dates = monthDates(ui.month), lead = dow(dates[0]), s = monthSummary(state, ui.month, today);
-  return html`<dl class="mini cal-sum"><div><dt>월 총물량</dt><dd>${fmt(s.volume)}</dd></div><div><dt>슈트물량</dt><dd>${fmt(s.chute)}</dd></div><div><dt>근무일</dt><dd>${s.workDays}일</dd></div><div class="${s.shortDays ? 'bad' : ''}"><dt>인원 부족</dt><dd>${s.shortDays}일</dd></div></dl><div class="toolbar"><div class="legend"><span class="k ok">정상 배정</span><span class="k bad">인원 부족</span><span class="k warn">휴무 충돌 · 미배정</span><span class="k muted">미입력</span></div>
-<div class="row"><button type="button" class="btn" data-act="go" data-page="batch">${icon('grid')}일괄 입력</button><button type="button" class="btn" data-act="print-month">${icon('print')}인쇄</button><button type="button" class="btn" data-act="csv-month">${icon('out')}CSV</button></div></div>
+  return html`<dl class="mini cal-sum"><div><dt>월 총물량</dt><dd>${fmt(s.volume)}</dd></div><div><dt>슈트물량</dt><dd>${fmt(s.chute)}</dd></div><div><dt>근무일</dt><dd>${s.workDays}일</dd></div><div class="${s.shortDays ? 'bad' : ''}"><dt>인원 부족</dt><dd>${s.shortDays}일</dd></div></dl><div class="toolbar"><div class="legend"><span class="k ok">정상 배정</span><span class="k bad">인원 부족</span><span class="k warn">휴무 충돌 · 미배정</span><span class="k muted">미입력</span><span class="k ot">잔업한 날</span></div>
+<div class="row"><button type="button" class="btn" data-act="ot-open" data-key="ot-open">잔업 현황</button><button type="button" class="btn" data-act="go" data-page="batch">${icon('grid')}일괄 입력</button><button type="button" class="btn" data-act="print-month">${icon('print')}인쇄</button><button type="button" class="btn" data-act="csv-month">${icon('out')}CSV</button></div></div>
 <div class="cal"><div class="cal-week" aria-hidden="true">${[...WEEK].map((w, i) => html`<span class="d${i}">${w}</span>`)}</div><div class="cal-grid">${Array.from({ length: lead }, () => html`<div class="cell blank"></div>`)}${s.infos.map((i) => calCell(i))}${Array.from({ length: (7 - ((lead + dates.length) % 7)) % 7 }, () => html`<div class="cell blank"></div>`)}</div></div>`;
 }
 function calCell(i) {
   const extra = [i.conflicts.length ? '휴무 충돌' : '', i.shortage && i.assigned ? `${i.shortage}명 부족` : ''].filter(Boolean);
-  return html`<button type="button" class="cell s-${i.status} ${i.date === today ? 'today' : ''}" data-act="open-day" data-date="${i.date}" data-key="cal-${i.date}" aria-label="${dayLabel(i.date)} ${STATUS[i.status].label}${i.exists ? `, 필요 ${fmt(i.need)}명, 배정 ${i.assigned}명, 부족 ${i.shortage}명` : ''}">
+  return html`<button type="button" class="cell s-${i.status} ${i.date === today ? 'today' : ''} ${i.ot ? 'has-ot' : ''}" data-act="open-day" data-date="${i.date}" data-key="cal-${i.date}" aria-label="${dayLabel(i.date)} ${STATUS[i.status].label}${i.exists ? `, 필요 ${fmt(i.need)}명, 배정 ${i.assigned}명, 부족 ${i.shortage}명` : ''}${i.ot ? `, 잔업 ${i.ot}명` : ''}">
 <span class="cell-top"><b class="d${dow(i.date)}">${+i.date.slice(8)}</b>${i.exists && html`<em class="st ${STATUS[i.status].cls}">${STATUS[i.status].label}</em>`}</span>
-${i.exists && html`<span class="v"><small>총물량</small>${fmt(i.volume)}</span><span class="v"><small>슈트물량</small>${fmt(i.chute)}</span><span class="v staff"><small>필요</small>${fmt(i.need)}<small class="sp">배정</small>${i.assigned}</span>${i.shortage > 0 && html`<span class="v bad"><small>부족</small>${i.shortage}명</span>`}${i.conflicts.length > 0 && html`<span class="v warn"><small>휴무 충돌</small>${i.conflicts.length}명</span>`}`}
+${i.exists && html`<span class="v"><small>총물량</small>${fmt(i.volume)}</span><span class="v"><small>슈트물량</small>${fmt(i.chute)}</span><span class="v staff"><small>필요</small>${fmt(i.need)}<small class="sp">배정</small>${i.assigned}</span>${i.shortage > 0 && html`<span class="v bad"><small>부족</small>${i.shortage}명</span>`}${i.conflicts.length > 0 && html`<span class="v warn"><small>휴무 충돌</small>${i.conflicts.length}명</span>`}${i.ot > 0 && html`<span class="cell-ot" title="합계 ${durText(i.otMin)}">잔업 ${i.ot}명</span>`}`}
 ${!i.exists && html`<span class="add">${icon('plus')}</span>`}</button>`;
 }
 const ASSIGN_FILTERS = [['all', '전체'], ['ok', '정상'], ['short', '부족'], ['conflict', '충돌'], ['todo', '미배정'], ['empty', '미입력']];
@@ -1280,7 +1311,7 @@ function viewAssign() {
   const s = monthSummary(state, ui.month, today), rows = s.infos.filter((i) => matchAssign(i, ui.assignFilter));
   return html`<div class="toolbar">${seg('assign-filter', ASSIGN_FILTERS.map(([v, l]) => [v, `${l} ${s.infos.filter((i) => matchAssign(i, v)).length}`]), ui.assignFilter, '상태 필터')}<div class="row"><button type="button" class="btn" data-act="csv-month">${icon('out')}CSV</button></div></div>
 <div class="table-wrap" data-scroll="assign"><table class="cards"><thead><tr><th>날짜</th><th>상태</th><th class="n">총물량</th><th class="n">슈트물량</th><th class="n">필요</th><th class="n">배정</th><th class="n">부족</th>${TYPES.map((t) => html`<th class="n">${t.short}</th>`)}<th>방식</th><th>배정 명단</th><th><span class="sr">작업</span></th></tr></thead><tbody>
-${rows.map((i) => html`<tr class="${i.date === today ? 'is-today' : ''}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${i.date}" data-key="as-${i.date}">${dayLabel(i.date)}</button></td><td data-l="상태">${statusTag(i)}</td><td class="n" data-l="총물량">${fmt(i.volume)}</td><td class="n" data-l="슈트물량">${fmt(i.chute)}</td><td class="n" data-l="필요">${fmt(i.need)}</td><td class="n" data-l="배정">${i.exists ? i.assigned : '—'}</td><td class="n ${i.shortage ? 'bad' : ''}" data-l="부족">${i.exists ? i.shortage : '—'}</td>${TYPES.map((t) => html`<td class="n" data-l="${t.short}">${i.exists ? i.counts[t.id] || 0 : '—'}</td>`)}<td data-l="방식">${i.assigned > 0 ? (i.mode === 'manual' ? '수동' : '자동') : '—'}</td><td class="clip wide" data-l="명단" title="${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') : ''}">${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') || '—' : '—'}</td>
+${rows.map((i) => html`<tr class="${i.date === today ? 'is-today' : ''}"><td class="lead"><button type="button" class="link" data-act="open-day" data-date="${i.date}" data-key="as-${i.date}">${dayLabel(i.date)}</button></td><td data-l="상태">${statusTag(i)}</td><td class="n" data-l="총물량">${fmt(i.volume)}</td><td class="n" data-l="슈트물량">${fmt(i.chute)}</td><td class="n" data-l="필요">${fmt(i.need)}</td><td class="n" data-l="배정">${i.exists ? i.assigned : '—'}</td><td class="n ${i.shortage ? 'bad' : ''}" data-l="부족">${i.exists ? i.shortage : '—'}</td>${TYPES.map((t) => html`<td class="n" data-l="${t.short}">${i.exists ? i.counts[t.id] || 0 : '—'}</td>`)}<td data-l="방식">${i.assigned > 0 ? (i.mode === 'manual' ? '수동' : '자동') : '—'}</td><td class="clip wide" data-l="명단" title="${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') : ''}">${i.exists ? state.days[i.date].roster.map((e) => e.name).join(', ') || '—' : '—'}${i.ot > 0 && html` <span class="tag ot">잔업 ${i.ot}명 · ${durText(i.otMin)}</span>`}</td>
 <td class="ops">${i.assigned > 0 && html`<button type="button" class="btn small" data-act="notice-open" data-date="${i.date}">안내문</button>`}${i.exists && html`<button type="button" class="icon-btn" data-act="day-delete" data-date="${i.date}" aria-label="${dayLabel(i.date)} 일정 삭제">${icon('trash')}</button>`}</td></tr>`)}</tbody></table>${!rows.length && emptyMsg('해당하는 날짜가 없습니다.')}</div>`;
 }
 on('assign-filter', (el) => { ui.assignFilter = el.dataset.v; render(); });
@@ -1334,7 +1365,7 @@ async function confirmDiscard() {
   return Boolean(await ask('저장하지 않은 변경이 있어요', '변경 내용을 버리고 나갈까요?', [{ label: '저장하지 않고 나가기', value: true, kind: 'danger' }]));
 }
 function refreshOpenDay() {
-  refreshSheet();                                                // 실행 취소·다른 탭 저장 후
+  refreshSheet(); refreshOt();                                                // 실행 취소·다른 탭 저장 후
   if (!dayDraft || !modals.some((m) => m.id === 'day') || dayDraft.dirty) return;
   dayDraft = makeDraft(dayDraft.date, dayDraft.tab); runLive(); drawDay();
 }
@@ -1625,7 +1656,7 @@ on('dd-save', async (el) => {
   const seen = new Set(), roster = x.roster.filter((e) => { const k = e.id || 'name:' + e.name; if (seen.has(k)) return false; seen.add(k); return true; });
   const rosterChanged = !old || x.rosterTouched || x.live;
   const ok = commit(`${dayLabel(x.date)} 저장`, (st) => {
-    st.days[x.date] = { volume, chuteRaw, need, unavailable: [...x.unavailable], roster: clone(roster), mode: x.mode, exceptions: clone(x.exceptions), offSnap: rosterChanged ? offSnapshot(st, x.date) : old.offSnap, savedAt: new Date().toISOString() };
+    st.days[x.date] = { volume, chuteRaw, need, unavailable: [...x.unavailable], roster: clone(roster), mode: x.mode, exceptions: clone(x.exceptions), offSnap: rosterChanged ? offSnapshot(st, x.date) : old.offSnap, savedAt: new Date().toISOString(), ...(old && old.shift ? { shift: { ...old.shift } } : {}) };
   });
   x.dirty = false;
   const short = need == null ? 0 : Math.max(0, need - heads);
@@ -1636,36 +1667,40 @@ on('dd-save', async (el) => {
 on('dd-print', () => { const x = dayDraft; if (x.dirty || !x.exists) { toast('저장한 뒤 인쇄할 수 있습니다', 'bad'); return; } printDoc(dayPrint(x.date), false); });
 
 /* ---------- 출근 체크 ---------- */
-const attMark = (e) => (e.att === 'late' || e.att === 'absent') && html`<sup class="${e.att === 'absent' ? 'bad' : 'warn'}">${e.att === 'absent' ? '결근' : '지각'}</sup>`;
+const attMark = (e) => html`${(e.att === 'late' || e.att === 'absent') && html`<sup class="${e.att === 'absent' ? 'bad' : 'warn'}">${e.att === 'absent' ? '결근' : '지각'}</sup>`}${otMark(e)}`;
 const attCount = (d, v) => d.roster.filter((e) => e.att === v).length;
-const attTag = (d) => hasAtt(d) && html`<span class="tag ${attCount(d, 'absent') ? 'bad' : 'ok'}">출근 체크 완료${attCount(d, 'late') ? ` · 지각 ${attCount(d, 'late')}` : ''}${attCount(d, 'absent') ? ` · 결근 ${attCount(d, 'absent')}` : ''}</span>`;
+const attTag = (d) => hasAtt(d) && html`<span class="tag ${attCount(d, 'absent') ? 'bad' : 'ok'}">출근 체크 완료${attCount(d, 'late') ? ` · 지각 ${attCount(d, 'late')}` : ''}${attCount(d, 'absent') ? ` · 결근 ${attCount(d, 'absent')}` : ''}</span>${d.roster.some((e) => e.ot) && html` <span class="tag ot">잔업 ${d.roster.filter((e) => e.ot).length}명</span>`}`;
 let attUi = null;
 const attKey = (e) => e.id || 'name:' + e.name;
 on('att-open', (el) => {
   const date = el.dataset.date, d = state.days[date]; if (!d || !d.roster.length || date > today) return;
-  attUi = { date, had: hasAtt(d), dirty: false, marks: Object.fromEntries(d.roster.map((e) => [attKey(e), e.att || 'ok'])) };
+  attUi = { date, had: hasAtt(d), dirty: false, marks: Object.fromEntries(d.roster.map((e) => [attKey(e), e.att || 'ok'])), times: Object.fromEntries(d.roster.map((e) => [attKey(e), { in: e.in || '', out: e.out || '' }])), shift: { ...(d.shift || state.settings.work) }, keep: !d.shift };
+  attUi.open = !Object.values(state.days).some((v) => v.shift);                 // 처음 한 번만 펼쳐서 보여 준다
+  attUi.fill = { in: attUi.shift.start, out: attUi.shift.end };
   openModal({ id: 'attend', title: `출근 체크 · ${dayLabel(date)}`, body: '', foot: html`${attUi.had && html`<button type="button" class="btn danger-text" data-act="att-clear">체크 지우기</button>`}<span class="grow"></span><button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn primary" data-act="att-save" data-key="att-save">출근 체크 저장</button>`,
     beforeClose: async () => !attUi.dirty || Boolean(await ask('저장하지 않은 변경이 있어요', '출근 체크를 저장하지 않고 나갈까요?', [{ label: '저장하지 않고 나가기', value: true, kind: 'danger' }])), onClose: () => { attUi = null; } });
   drawAttend();
 });
 function drawAttend() {
+  const fold = document.querySelector('.att-shift'); if (fold) attUi.open = fold.open;
   const list = state.days[attUi.date].roster, n = (v) => list.filter((e) => attUi.marks[attKey(e)] === v).length;
-  fill('attend-body', html`<p class="help">모두 출근으로 표시되어 있습니다. <b>지각·결근한 사람만</b> 바꾸고 저장하세요.</p><dl class="mini strip">${ATT.map(([v, l]) => html`<div class="${v === 'absent' && n(v) ? 'bad' : ''}"><dt>${l}</dt><dd>${n(v)}</dd></div>`)}</dl>
-<div class="att-list">${[...list].sort((a, b) => (TYPE_IDS.indexOf(a.type) + 9) % 9 - (TYPE_IDS.indexOf(b.type) + 9) % 9).map((e) => html`<div class="att-row"><b>${e.name}</b>${typeTag(e.type)}<div class="seg" role="group" aria-label="${e.name} 출근 상태">${ATT.map(([v, l]) => { const o = attUi.marks[attKey(e)] === v; return html`<button type="button" class="${o ? 'on ' + v : ''}" data-act="att-set" data-id="${attKey(e)}" data-v="${v}" data-key="att-${attKey(e)}-${v}" aria-pressed="${String(o)}">${l}</button>`; })}</div></div>`)}</div>
+  fill('attend-body', html`<p class="help">모두 출근으로 표시되어 있습니다. <b>지각·결근한 사람만</b> 바꾸고 저장하세요. 퇴근 시각을 넣으면 잔업이 자동으로 계산되고, 비워 두면 잔업이 없는 것으로 봅니다.</p>${attTools()}<dl class="mini strip">${ATT.map(([v, l]) => html`<div class="${v === 'absent' && n(v) ? 'bad' : ''}"><dt>${l}</dt><dd>${n(v)}</dd></div>`)}<div><dt>잔업</dt><dd class="ot-text" id="att-ot-n">${list.filter((e) => attOt(attKey(e)) > 0).length}</dd></div></dl>
+<div class="att-list">${[...list].sort((a, b) => (TYPE_IDS.indexOf(a.type) + 9) % 9 - (TYPE_IDS.indexOf(b.type) + 9) % 9).map((e) => html`<div class="att-row"><b>${e.name}</b>${typeTag(e.type)}<div class="seg" role="group" aria-label="${e.name} 출근 상태">${ATT.map(([v, l]) => { const o = attUi.marks[attKey(e)] === v; return html`<button type="button" class="${o ? 'on ' + v : ''}" data-act="att-set" data-id="${attKey(e)}" data-v="${v}" data-key="att-${attKey(e)}-${v}" aria-pressed="${String(o)}">${l}</button>`; })}</div>${attTimes(e)}</div>`)}</div>
 <p class="muted">결근한 날은 출근일에서 빠져 다음 배정 순번이 앞당겨집니다. 저장하면 경고를 등록할지 물어봅니다.</p>`);
 }
 on('att-set', (el) => { attUi.marks[el.dataset.id] = el.dataset.v; attUi.dirty = true; drawAttend(); });
 on('att-clear', async () => {
-  const { date } = attUi, had = state.days[date].roster.filter((e) => ATT_REASON[e.att] && e.id).map((e) => personOf(state, e.id)).filter((p) => p && attWarnings(p.id, date).length); if (!(await ask('출근 체크 지우기', `${dayLabel(date)}의 출근·지각·결근 표시를 모두 지울까요? 명단은 그대로 둡니다.`, [{ label: '지우기', value: true, kind: 'danger' }]))) return;
-  if (!commit(`${dayLabel(date)} 출근 체크 지우기`, (st) => st.days[date].roster.forEach((e) => { delete e.att; }))) return;
+  const { date } = attUi, had = state.days[date].roster.filter((e) => ATT_REASON[e.att] && e.id).map((e) => personOf(state, e.id)).filter((p) => p && attWarnings(p.id, date).length); if (!(await ask('출근 체크 지우기', `${dayLabel(date)}의 출근·지각·결근 표시와 출퇴근 시각을 모두 지울까요? 명단은 그대로 둡니다.`, [{ label: '지우기', value: true, kind: 'danger' }]))) return;
+  if (!commit(`${dayLabel(date)} 출근 체크 지우기`, (st) => { delete st.days[date].shift; st.days[date].roster.forEach((e) => { for (const f of ['att', 'in', 'out', 'ot']) delete e[f]; }); })) return;
   await closeModal('attend', true); refreshOpenDay(); toast('출근 체크를 지웠습니다'); await offerWarnCancel(date, had, '출근 체크를 지운');
 });
 on('att-save', async () => {
-  const { date, marks } = attUi, prev = Object.fromEntries(state.days[date].roster.map((e) => [attKey(e), e.att]));
-  if (!commit(`${dayLabel(date)} 출근 체크`, (st) => st.days[date].roster.forEach((e) => { e.att = marks[attKey(e)] || 'ok'; }))) return;
+  if (!(await attCheck())) return;
+  const saved = attUi, { date, marks } = attUi, prev = Object.fromEntries(state.days[date].roster.map((e) => [attKey(e), e.att]));
+  if (!commit(`${dayLabel(date)} 출근 체크`, (st) => { st.days[date].roster.forEach((e) => { e.att = marks[attKey(e)] || 'ok'; }); writeTimes(st, saved); })) return;
   await closeModal('attend', true); refreshOpenDay();
   const d = state.days[date], gone = attCount(d, 'absent'), late = attCount(d, 'late'), short = d.need == null ? 0 : Math.max(0, d.need - workers(d).length);
-  toast(`출근 체크 저장 완료${late ? ` · 지각 ${late}명` : ''}${gone ? ` · 결근 ${gone}명` : ''}`, 'ok');
+  toast(`출근 체크 저장 완료${late ? ` · 지각 ${late}명` : ''}${gone ? ` · 결근 ${gone}명` : ''}${d.roster.some((e) => e.ot) ? ` · 잔업 ${d.roster.filter((e) => e.ot).length}명` : ''}`, 'ok');
   if (date === today && gone && short) await fillAbsence(date, short);
   await offerWarnings(date, prev);
 });
@@ -2063,6 +2098,175 @@ function offByMonth() {
 }
 
 /* ============================================================
+ * 휴대폰 인쇄: 홈 화면 앱에서는 window.print()가 동작하지 않을 수 있어
+ * 같은 인쇄 화면을 PDF로 만들어 미리 보여 주고 공유 창(프린트 포함)으로 넘긴다
+ * ============================================================ */
+const phonePrint = () => navigator.standalone === true || matchMedia('(display-mode: standalone) and (pointer: coarse)').matches || matchMedia('(hover: none) and (pointer: coarse)').matches;
+/** 인쇄용 CSS(.pr …)를 화면에서도 쓸 수 있게 꺼내 온다 */
+function printCss() {
+  const out = [];
+  for (const s of document.styleSheets) for (const r of s.cssRules) if (r instanceof CSSMediaRule && r.media.mediaText === 'print') for (const x of r.cssRules) if (x.selectorText && x.selectorText.startsWith('.pr')) out.push(x.cssText);
+  return out.join('\n');
+}
+function paintNode(ctx, el, ox, oy) {
+  for (const c of el.matches('tr') ? el.children : []) {
+    const r = c.getBoundingClientRect(), cs = getComputedStyle(c);
+    if (!/^(transparent|rgba\(0, 0, 0, 0\))$/.test(cs.backgroundColor)) { ctx.fillStyle = cs.backgroundColor; ctx.fillRect(r.left - ox, r.top - oy, r.width, r.height); }
+    ctx.strokeStyle = '#999'; ctx.lineWidth = 0.7; ctx.strokeRect(r.left - ox, r.top - oy, r.width, r.height);
+  }
+  const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), range = document.createRange();
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (!n.data.trim()) continue;
+    const cs = getComputedStyle(n.parentElement); ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; ctx.fillStyle = cs.color;
+    const up = ctx.measureText('가').fontBoundingBoxAscent || parseFloat(cs.fontSize) * 0.9;
+    let run = '', x = 0, y = null; const flush = () => { if (run.trim()) ctx.fillText(run, x - ox, y + up - oy); run = ''; };
+    for (let i = 0; i < n.data.length; i++) {                              // 줄이 바뀌는 곳을 찾아 줄 단위로 그린다
+      range.setStart(n, i); range.setEnd(n, i + 1); const r = range.getClientRects()[0]; if (!r || !r.width) continue;
+      if (y === null || Math.abs(r.top - y) > 2) { flush(); x = r.left; y = r.top; }
+      run += n.data[i];
+    }
+    flush();
+  }
+}
+/** 인쇄 내용을 A4 쪽 단위 JPEG으로. 표는 줄 단위로만 나누고 목록 표는 쪽마다 제목 줄을 되풀이한다 */
+function renderPages(content, landscape) {
+  const PX = 96 / 25.4, W = (landscape ? 297 : 210) * PX, H = (landscape ? 210 : 297) * PX, M = 10 * PX, room = H - M * 2, K = 2.2;
+  const box = document.createElement('div'); box.className = 'print-stage'; box.style.width = `${W - M * 2}px`; box.setAttribute('aria-hidden', 'true');
+  const css = document.createElement('style'); css.textContent = printCss(); const body = document.createElement('div'); body.innerHTML = out(content); box.append(css, body); document.body.append(box);
+  try {
+    const o = box.getBoundingClientRect(), pages = []; let page = null;
+    for (const el of body.querySelectorAll('h1,h2,p,tr')) {
+      const r = el.getBoundingClientRect(); if (!r.height) continue;
+      const brk = el.closest('.pr-break'), table = el.closest('table'), head = el.matches('tr') && !el.closest('thead') && table.matches('.pr-list') ? table.tHead : null;
+      if (!page || (brk && brk !== page.brk) || r.bottom - page.top + page.shift > room) {
+        const hr = head && head.getBoundingClientRect(); page = { top: r.top, shift: page && hr ? hr.height : 0, head: page && head, brk, els: [] }; pages.push(page);
+      }
+      page.els.push(el);
+    }
+    const cut = document.createElement('canvas'), cv = document.createElement('canvas'); cv.width = Math.round(W * K); cv.height = Math.round(H * K); const ctx = cv.getContext('2d');
+    return pages.map((p) => {
+      ctx.setTransform(K, 0, 0, K, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W + 2, H + 2);
+      if (p.head) for (const tr of p.head.rows) paintNode(ctx, tr, o.left - M, p.head.getBoundingClientRect().top - M);
+      for (const el of p.els) paintNode(ctx, el, o.left - M, p.top - p.shift - M);
+      const low = Math.max(...p.els.map((el) => el.getBoundingClientRect().bottom)) - p.top + p.shift + M * 2;   // 이미지는 아래 빈 여백을 잘라 낸다
+      cut.width = cv.width; cut.height = Math.min(cv.height, Math.ceil(low * K)); cut.getContext('2d').drawImage(cv, 0, 0);
+      return { src: cv.toDataURL('image/jpeg', 0.9), img: cut.toDataURL('image/jpeg', 0.92), w: cv.width, h: cv.height };
+    });
+  } finally { box.remove(); }
+}
+const jpgBytes = (src) => Uint8Array.from(atob(src.split(',')[1]), (c) => c.charCodeAt(0));
+/** 쪽마다 사진 한 장이 들어간 PDF */
+function pagesToPdf(pages, landscape) {
+  const enc = new TextEncoder(), parts = [], at = []; let size = 0;
+  const put = (d) => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); size += b.length; }, obj = (n, f) => { at[n] = size; put(`${n} 0 obj\n`); f(); put('\nendobj\n'); };
+  const [w, h] = landscape ? [841.89, 595.28] : [595.28, 841.89];
+  put('%PDF-1.4\n'); obj(1, () => put('<</Type/Catalog/Pages 2 0 R>>')); obj(2, () => put(`<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`));
+  pages.forEach((p, i) => {
+    const n = 3 + i * 3, jpg = jpgBytes(p.src), draw = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+    obj(n, () => put(`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`));
+    obj(n + 1, () => { put(`<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`); put(jpg); put('\nendstream'); });
+    obj(n + 2, () => put(`<</Length ${draw.length}>>stream\n${draw}\nendstream`));
+  });
+  const x = size, total = 3 + pages.length * 3; put(`xref\n0 ${total}\n0000000000 65535 f \n`); for (let i = 1; i < total; i++) put(`${String(at[i]).padStart(10, '0')} 00000 n \n`);
+  put(`trailer<</Size ${total}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+let printJob = null;
+function openPhonePrint(content, landscape) {
+  let pages; try { pages = renderPages(content, landscape); } catch (e) { console.error(e); toast('인쇄 화면을 만들지 못했습니다', 'bad'); return; }
+  const t = document.createElement('div'); t.innerHTML = out(content); const h2 = t.querySelector('h2'), name = `${t.querySelector('h1').textContent}${/일일/.test(t.textContent.slice(0, 60)) && h2 ? ' ' + h2.textContent : ''}`.replace(/[\\/:*?"<>|]/g, ' ').trim();
+  const pdf = [new File([pagesToPdf(pages, landscape)], `${name}.pdf`, { type: 'application/pdf' })];
+  const img = pages.map((p, n) => new File([jpgBytes(p.img)], `${name}${pages.length > 1 ? ` ${n + 1}쪽` : ''}.jpg`, { type: 'image/jpeg' }));
+  printJob = { pages, name, kind: 'pdf', files: { pdf, img } };
+  openModal({ id: 'print', title: '인쇄 미리보기', size: 'wide', body: '', foot: '', onClose: () => { printJob = null; } });
+  drawPhonePrint();
+}
+const canShareFiles = (files) => { try { return Boolean(navigator.canShare && navigator.canShare({ files })); } catch { return false; } };
+function drawPhonePrint() {
+  const { pages, name, kind, files } = printJob, image = kind === 'img', share = canShareFiles(files[kind]);
+  const how = image
+    ? (share ? html`<b>공유·사진 저장</b>을 누르고 목록에서 <b>이미지 저장</b>을 고르면 사진 앱에 들어갑니다. 카카오톡으로 바로 보낼 수도 있습니다.` : html`<b>이미지 저장</b>을 누르면 쪽마다 한 장씩 저장됩니다.`)
+    : (share ? html`<b>인쇄·공유</b>를 누른 뒤 목록에서 <b>프린트</b>를 고르세요. 카카오톡으로 보내거나 파일에 저장할 수도 있습니다.` : html`<b>PDF 저장</b>을 누른 뒤 저장한 파일을 열어 인쇄하세요.`);
+  fill('print-body', html`<div class="print-kind">${seg('print-kind', [['pdf', 'PDF'], ['img', `이미지 ${pages.length}장`]], kind, '파일 형식')}</div><p class="help">${how}</p><div class="print-pages">${pages.map((p, i) => html`<figure><img src="${image ? p.img : p.src}" alt="${name} ${i + 1}쪽"><figcaption>${i + 1} / ${pages.length}쪽</figcaption></figure>`)}</div>`);
+  fill('print-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span><button type="button" class="btn ${share ? '' : 'primary'}" data-act="print-save" data-key="print-save">${image ? '이미지 저장' : 'PDF 저장'}</button>${share && html`<button type="button" class="btn primary" data-act="print-share" data-key="print-share">${icon(image ? 'out' : 'print')}${image ? '공유·사진 저장' : '인쇄·공유'}</button>`}`);
+}
+on('print-kind', (el) => { printJob.kind = el.dataset.v; drawPhonePrint(); });
+on('print-save', async () => {
+  const list = printJob.files[printJob.kind];
+  for (const f of list) { download(f.name, f, f.type); if (list.length > 1) await new Promise((ok) => setTimeout(ok, 350)); }   // 연달아 받으면 브라우저가 막을 수 있어 간격을 둔다
+});
+on('print-share', async () => { try { await navigator.share({ files: printJob.files[printJob.kind] }); } catch (e) { if (e.name !== 'AbortError') toast('공유 창을 열지 못했습니다. 저장 버튼을 이용하세요', 'bad'); } });
+
+/* ============================================================
+ * 잔업 현황: 출근 체크에서 저장한 잔업 시간(e.ot, 분)을 사람별로 모아 본다
+ * ============================================================ */
+let otUi = null;
+on('ot-open', (el) => {
+  otUi = { ym: ui.month, key: el.dataset.key2 || '' };
+  openModal({ id: 'ot', title: '잔업 현황', size: 'wide', body: '', foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button>`, onClose: () => { otUi = null; } });
+  drawOt();
+});
+function drawOt() {
+  const all = overtimeRows(state, otUi.ym), rows = otUi.key ? all.filter((r) => r.key === otUi.key) : all, sum = rows.reduce((n, r) => n + r.min, 0), days = uniq(rows.flatMap((r) => r.days.map((d) => d.date))).length;
+  const who = otUi.key && (rows[0] || personOf(state, otUi.key));
+  fill('ot-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="ot-step" data-n="-1" data-key="ot-prev" aria-label="이전 달">${icon('left')}</button><b id="ot-month">${monthLabel(otUi.ym)}</b><button type="button" class="icon-btn" data-act="ot-step" data-n="1" data-key="ot-next" aria-label="다음 달">${icon('right')}</button></div>${otUi.key && html`<div class="row"><b>${who ? who.name : ''}</b><button type="button" class="btn small" data-act="ot-all" data-key="ot-all">전체 직원 보기</button></div>`}</div>
+<dl class="mini strip"><div><dt>잔업한 날</dt><dd>${days}일</dd></div><div><dt>잔업한 사람</dt><dd>${rows.length}명</dd></div><div><dt>잔업 시간 합계</dt><dd class="ot-text">${sum ? durText(sum) : '없음'}</dd></div></dl>
+${rows.length ? html`<div class="ot-list">${rows.map((r) => html`<section><div class="ot-h"><b>${r.name}</b>${typeTag(r.type)}<span class="tag ot">${r.days.length}일 · ${durText(r.min)}</span></div><div class="ot-days">${r.days.map((d) => html`<button type="button" class="chip" data-act="att-open" data-date="${d.date}" data-key="ot-${r.key}-${d.date}" aria-label="${dayLabel(d.date)} 출근 체크 열기"><b>${dayLabel(d.date)}</b><small>${d.in ? `${d.in}~` : '퇴근 '}${d.out}</small><span class="ot-text">+${durText(d.min)}</span></button>`)}</div></section>`)}</div>` : html`<p class="muted pad">이 달에 기록된 잔업이 없습니다. 출근 체크에서 퇴근 시각을 넣으면 잔업이 자동으로 표시됩니다.</p>`}`);
+}
+on('ot-step', (el) => { otUi.ym = nextMonth(otUi.ym, +el.dataset.n); drawOt(); });
+on('ot-all', () => { otUi.key = ''; drawOt(); });
+const refreshOt = () => { if (otUi && modals.some((m) => m.id === 'ot')) drawOt(); };
+const otMark = (e) => e.ot > 0 && html`<sup class="ot">잔업 ${durText(e.ot)}</sup>`;
+
+/* ---------- 출근 체크 창의 출퇴근 시각 ---------- */
+const TIME_INPUT = (act, v, label, key, extra = {}) => html`<label class="tm">${extra.show || label}<input type="time" data-in="${act}" data-f="${extra.f || ''}" data-id="${extra.id || ''}" data-key="${key}" value="${v || ''}" aria-label="${label}"></label>`;
+const OT_MIN = [1, 10, 15, 30, 60];
+const attOt = (k) => { const t = attUi.times[k], s = attUi.shift; return attUi.marks[k] === 'absent' || !t.out ? 0 : overtimeOf(s, t.out); };
+const attLateBy = (k) => { const t = attUi.times[k], s = attUi.shift; if (attUi.marks[k] !== 'ok' || !t.in || !isTime(s.start)) return 0; const n = (toMin(t.in) - toMin(s.start) + 1440) % 1440; return n > 0 && n <= 240 ? n : 0; };
+const attNote = (k) => { const o = attOt(k), l = attLateBy(k); return html`${o > 0 && html`<span class="tag ot">잔업 ${durText(o)}</span>`}${l > 0 && html`<span class="tag warn">${durText(l)} 늦음</span>`}`; };
+const shiftChanged = () => ['start', 'end', 'min'].some((f) => attUi.shift[f] !== state.settings.work[f]);
+const attStd = () => { const s = attUi.shift; return `${s.start || '?'}~${s.end || '?'} · ${s.min === 1 ? '넘으면' : `${s.min}분부터`} 잔업`; };
+function attTools() {
+  const s = attUi.shift;
+  return html`<details class="fold att-shift" ${attUi.open ? new Safe('open') : ''}><summary><span>기준 근무시간</span><b id="att-std">${attStd()}</b></summary><div class="fold-in"><div class="row">${TIME_INPUT('att-shift', s.start, '기준 출근 시각', 'as-start', { f: 'start', show: '출근' })}${TIME_INPUT('att-shift', s.end, '기준 퇴근 시각', 'as-end', { f: 'end', show: '퇴근' })}<label class="tm">잔업<select data-change="att-shift-min" data-key="as-min" aria-label="잔업으로 볼 기준">${OT_MIN.map((n) => html`<option value="${n}" ${n === s.min ? new Safe('selected') : ''}>${n === 1 ? '1분이라도 넘으면' : `${n}분 이상 넘으면`}</option>`)}</select></label></div><label class="check" id="att-keep" ${shiftChanged() ? '' : new Safe('hidden')}><input type="checkbox" data-change="att-keep" ${attUi.keep ? new Safe('checked') : ''}>다음 출근 체크부터도 이 기준 사용</label></div></details>
+<section class="att-fill" aria-label="한 번에 넣기"><b>한 번에 넣기</b><div class="row">${TIME_INPUT('att-fill', attUi.fill.in, '한 번에 넣을 출근 시각', 'af-in', { f: 'in', show: '출근' })}${TIME_INPUT('att-fill', attUi.fill.out, '한 번에 넣을 퇴근 시각', 'af-out', { f: 'out', show: '퇴근' })}<button type="button" class="btn small" data-act="att-fill" data-key="att-fill">빈칸 모두 채우기</button></div></section>`;
+}
+const attTimes = (e) => { const k = attKey(e), t = attUi.times[k]; return attUi.marks[k] !== 'absent' && html`<div class="att-times">${TIME_INPUT('att-time', t.in, `${e.name} 출근 시각`, `ti-${k}`, { f: 'in', id: k, show: '출근' })}${TIME_INPUT('att-time', t.out, `${e.name} 퇴근 시각`, `to-${k}`, { f: 'out', id: k, show: '퇴근' })}<span class="att-note" data-note="${k}">${attNote(k)}</span></div>`; };
+/** 입력칸은 그대로 두고 잔업 표시만 갱신 (시각 고르는 창이 닫히지 않도록) */
+function refreshAttNotes() {
+  document.querySelectorAll('#attend [data-note]').forEach((el) => { el.innerHTML = attNote(el.dataset.note).toString(); });
+  $('att-ot-n').textContent = state.days[attUi.date].roster.filter((e) => attOt(attKey(e)) > 0).length;
+  $('att-keep').hidden = !shiftChanged(); $('att-std').textContent = attStd();
+}
+onInput('att-time', (el) => { attUi.times[el.dataset.id][el.dataset.f] = el.value; attUi.dirty = true; refreshAttNotes(); });
+onInput('att-shift', (el) => { attUi.shift[el.dataset.f] = el.value; attUi.dirty = true; el.setAttribute('aria-invalid', String(!isTime(el.value))); refreshAttNotes(); });
+onInput('att-shift-min', (el) => { attUi.shift.min = +el.value; attUi.dirty = true; refreshAttNotes(); });
+onInput('att-keep', (el) => { attUi.keep = el.checked; });
+onInput('att-fill', (el) => { attUi.fill[el.dataset.f] = el.value; });
+on('att-fill', () => {
+  let n = 0; for (const e of state.days[attUi.date].roster) { const k = attKey(e), t = attUi.times[k]; if (attUi.marks[k] === 'absent') continue; for (const f of ['in', 'out']) if (!t[f] && attUi.fill[f]) { t[f] = attUi.fill[f]; n++; } }
+  if (n) { attUi.dirty = true; drawAttend(); } toast(n ? `빈칸 ${n}개를 채웠습니다` : '채울 빈칸이 없습니다');
+});
+/** 저장 전 확인: 기준 시각이 비었거나 잔업이 8시간을 넘으면 오전·오후를 잘못 고른 경우가 많다 */
+async function attCheck() {
+  const list = state.days[attUi.date].roster, any = list.some((e) => { const k = attKey(e); return attUi.marks[k] !== 'absent' && (attUi.times[k].in || attUi.times[k].out); }), s = attUi.shift;
+  if ((any || shiftChanged()) && (!isTime(s.start) || !isTime(s.end) || s.start === s.end)) { toast('기준 근무시간의 출근과 퇴근을 확인하세요', 'bad'); document.querySelector('.att-shift').open = true; document.querySelector(`[data-key="${isTime(s.start) ? 'as-end' : 'as-start'}"]`).focus(); return false; }
+  const long = list.filter((e) => attOt(attKey(e)) > 480);
+  return !long.length || Boolean(await ask('잔업 시간을 확인하세요', `${long.map((e) => `${e.name} ${durText(attOt(attKey(e)))}`).join(', ')}\n잔업이 8시간을 넘습니다. 퇴근 시각의 오전·오후가 맞나요?`, [{ label: '맞아요, 저장', value: true, kind: 'primary' }]));
+}
+/** 시각과 잔업을 명단에 기록. 잔업은 그날 기준으로 계산해 함께 저장하므로 나중에 기준을 바꿔도 지난 기록은 그대로다 */
+function writeTimes(st, ui0) {
+  const d = st.days[ui0.date]; let any = false;
+  for (const e of d.roster) {
+    const k = attKey(e), t = ui0.times[k]; delete e.in; delete e.out; delete e.ot; if (e.att === 'absent') continue;
+    if (t.in) e.in = t.in; if (t.out) e.out = t.out; if (t.in || t.out) any = true;
+    const o = t.out ? overtimeOf(ui0.shift, t.out) : 0; if (o) e.ot = o;
+  }
+  if (any) d.shift = { ...ui0.shift }; else delete d.shift;
+  if (ui0.keep && isTime(ui0.shift.start) && isTime(ui0.shift.end)) st.settings.work = { ...ui0.shift };
+}
+
+/* ============================================================
  * 월말 근무 집계표: 오늘까지의 실제 근무만 센다 (앞으로의 배정은 제외)
  * ============================================================ */
 let sheet = null;
@@ -2075,9 +2279,9 @@ on('sheet-open', () => {
 function drawSheet() {
   const r = monthSheet(state, sheet.ym, today), a = sheet.att, sum = (f) => r.rows.reduce((n, x) => n + x[f], 0);
   fill('sheet-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="sheet-step" data-n="-1" data-key="sh-prev" aria-label="이전 달">${icon('left')}</button><b id="sheet-month">${monthLabel(sheet.ym)}</b><button type="button" class="icon-btn" data-act="sheet-step" data-n="1" data-key="sh-next" aria-label="다음 달" ${sheet.ym >= today.slice(0, 7) ? new Safe('disabled') : ''}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="sheet-att" data-change="sheet-att" ${a ? new Safe('checked') : ''}>지각·결근 포함</label></div>
-<p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다.` : '이 달은 아직 시작하지 않았습니다.'}</p>
+<p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다. 퇴근 시각을 넣지 않은 날은 잔업이 없는 것으로 계산합니다.` : '이 달은 아직 시작하지 않았습니다.'}</p>
 ${r.unchecked.length > 0 && html`<div class="hint warn sheet-un"><span><b>출근 체크 안 한 날 ${r.unchecked.length}일</b> 배정된 사람 모두 출근으로 계산했습니다. 날짜를 눌러 확인하세요.</span><div class="chips">${r.unchecked.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sh-un-${k}">${+k.slice(8)}일</button>`)}</div></div>`}
-${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
+${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th><th class="n">잔업</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td><td class="n ot-text" data-l="잔업">${x.ot ? `${x.ot}일 · ${durText(x.otMin)}` : '—'}</td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td><td class="n ot-text" data-l="잔업">${sum('otMin') ? durText(sum('otMin')) : '—'}</td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
   fill('sheet-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${r.rows.length > 0 && html`<button type="button" class="btn" data-act="sheet-copy" data-key="sheet-copy">${icon('copy')}글로 복사</button><button type="button" class="btn" data-act="sheet-csv" data-key="sheet-csv">${icon('out')}엑셀(CSV)</button><button type="button" class="btn primary" data-act="sheet-print" data-key="sheet-print">${icon('print')}인쇄</button>`}`);
 }
 const refreshSheet = () => { if (sheet && modals.some((m) => m.id === 'sheet')) drawSheet(); };
@@ -2088,18 +2292,18 @@ const sheetNote = (r) => `${r.until} 기준${r.unchecked.length ? ` · 출근 �
 on('sheet-step', (el) => { const ym = nextMonth(sheet.ym, +el.dataset.n); if (ym <= today.slice(0, 7)) { sheet.ym = ym; drawSheet(); } });
 onInput('sheet-att', (el) => { sheet.att = el.checked; drawSheet(); });
 on('sheet-copy', async () => {
-  const r = sheetNow(), text = [`[${sheetTitle(r)}]`, sheetNote(r), '', ...r.rows.map((x) => `${x.name}(${typeInfo(x.type).short}) 출근 ${x.work}일${sheet.att ? `${x.late ? ` · 지각 ${x.late}` : ''}${x.absent ? ` · 결근 ${x.absent}` : ''}` : ''}\n  ${sheetDates(x)}`)].join('\n');
+  const r = sheetNow(), text = [`[${sheetTitle(r)}]`, sheetNote(r), '', ...r.rows.map((x) => `${x.name}(${typeInfo(x.type).short}) 출근 ${x.work}일${x.ot ? ` · 잔업 ${x.ot}일 ${durText(x.otMin)}` : ''}${sheet.att ? `${x.late ? ` · 지각 ${x.late}` : ''}${x.absent ? ` · 결근 ${x.absent}` : ''}` : ''}\n  ${sheetDates(x)}`)].join('\n');
   toast((await copyText(text)) ? '집계표를 글로 복사했습니다' : '자동 복사가 막혀 있어요. 인쇄나 엑셀을 이용하세요');
 });
 const markText = (m) => (m === 'absent' ? (sheet.att ? '결근' : '') : m === 'late' && sheet.att ? '지각' : m ? 'O' : '');
 on('sheet-csv', () => {
   const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att;
-  download(`${sheet.ym}-근무집계표.csv`, toCsv([['이름', '구분', '출근일수', ...(a ? ['지각', '결근'] : []), ...ds.map((k) => `${+k.slice(8)}일(${WEEK[dow(k)]})`)], ...r.rows.map((x) => [x.name, typeInfo(x.type).label, x.work, ...(a ? [x.late, x.absent] : []), ...ds.map((k) => markText(x.marks[k]))]), [], [sheetNote(r)]]), 'text/csv;charset=utf-8');
+  download(`${sheet.ym}-근무집계표.csv`, toCsv([['이름', '구분', '출근일수', '잔업일수', '잔업시간(시간)', ...(a ? ['지각', '결근'] : []), ...ds.map((k) => `${+k.slice(8)}일(${WEEK[dow(k)]})`)], ...r.rows.map((x) => [x.name, typeInfo(x.type).label, x.work, x.ot, durHours(x.otMin), ...(a ? [x.late, x.absent] : []), ...ds.map((k) => markText(x.marks[k]) + (x.ots[k] ? ` 잔업 ${durHours(x.ots[k])}` : ''))]), [], [sheetNote(r)]]), 'text/csv;charset=utf-8');
   toast('엑셀용 파일을 저장했습니다', 'ok');
 });
 on('sheet-print', () => {
   const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, short = (m) => ({ 결근: '결', 지각: '지' }[markText(m)] || (markText(m) ? '●' : ''));
-  printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${short(x.marks[k])}</td>`)}<td class="c"><b>${x.work}</b></td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
+  printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근 · +숫자는 잔업 시간${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th><th class="ct">잔업<br>시간</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${short(x.marks[k])}${x.ots[k] > 0 && html`<br><b>+${durHours(x.ots[k])}</b>`}</td>`)}<td class="c"><b>${x.work}</b></td><td class="c">${x.otMin ? durHours(x.otMin) : ''}</td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
 });
 
 /* ============================================================
@@ -2393,16 +2597,16 @@ function attendStrip() {
   const id = state.settings.adminId, p = id && personOf(state, id), d = state.days[today], n = d ? d.roster.length : 0, ym = today.slice(0, 7);
   let me = '';
   if (p && p.active) {
-    const [label, cls] = myStatus(p); let done = 0, late = 0, absent = 0, left = 0, next = '';
+    const [label, cls] = myStatus(p); let done = 0, ot = 0, late = 0, absent = 0, left = 0, next = '';
     for (const k of Object.keys(state.days).sort()) {
       const e = k.startsWith(ym) || k > today ? state.days[k].roster.find((x) => x.id === p.id) : null; if (!e) continue;
       if (k > today) { if (!next) next = k; if (k.startsWith(ym)) left++; continue; }
-      if (e.att === 'absent') absent++; else { if (k < today || e.att) done++; if (e.att === 'late') late++; }
+      if (e.att === 'absent') absent++; else { if (k < today || e.att) done++; if (e.att === 'late') late++; ot += e.ot || 0; }
     }
-    me = html`<div class="me"><div class="me-now"><small>${p.name} 님 오늘 출결</small><b class="${cls}">${label}</b></div><dl><div><dt>이 달 출근</dt><dd>${done}일</dd></div><div><dt>지각</dt><dd class="${late ? 'warn' : ''}">${late}회</dd></div><div><dt>결근</dt><dd class="${absent ? 'bad' : ''}">${absent}회</dd></div><div><dt>남은 근무</dt><dd>${left}일</dd></div><div><dt>다음 근무</dt><dd>${next ? dayLabel(next) : '—'}</dd></div></dl><button type="button" class="link" data-act="admin-pick" data-key="admin-pick">변경</button></div>`;
+    me = html`<div class="me"><div class="me-now"><small>${p.name} 님 오늘 출결</small><b class="${cls}">${label}</b></div><dl><div><dt>이 달 출근</dt><dd>${done}일</dd></div>${ot > 0 && html`<div><dt>이 달 잔업</dt><dd class="ot-text">${durText(ot)}</dd></div>`}<div><dt>지각</dt><dd class="${late ? 'warn' : ''}">${late}회</dd></div><div><dt>결근</dt><dd class="${absent ? 'bad' : ''}">${absent}회</dd></div><div><dt>남은 근무</dt><dd>${left}일</dd></div><div><dt>다음 근무</dt><dd>${next ? dayLabel(next) : '—'}</dd></div></dl><button type="button" class="link" data-act="admin-pick" data-key="admin-pick">변경</button></div>`;
   } else if (id !== 'none') me = html`<div class="me"><span>관리자 본인을 고르면 내 출결이 여기에 나옵니다.</span><button type="button" class="btn small" data-act="admin-pick" data-key="admin-pick">내 이름 고르기</button></div>`;
   const cell = (l, v, c = '') => html`<div><dt>${l}</dt><dd class="${v ? c : ''}">${v}명</dd></div>`, checked = hasAtt(d), late = d ? attCount(d, 'late') : 0, gone = d ? attCount(d, 'absent') : 0;
-  return html`<section class="panel att-strip" id="att-strip">${me}<div class="all"><div class="me-now"><small>오늘 전체 출결</small><b class="${checked ? 'ok' : n ? 'warn' : ''}">${checked ? '체크 완료' : n ? '체크 전' : '배정 없음'}</b></div>${checked ? html`<dl>${cell('출근', n - late - gone)}${cell('지각', late, 'warn')}${cell('결근', gone, 'bad')}</dl>` : n > 0 && html`<dl>${cell('배정', n)}</dl>`}${n > 0 && html`<button type="button" class="btn ${checked ? '' : 'primary'}" data-act="att-open" data-date="${today}" data-key="strip-att">${checked ? '출결 수정' : '출근 체크'}</button>`}${id === 'none' && html`<button type="button" class="link" data-act="admin-pick" data-key="admin-pick">내 출결 표시</button>`}</div></section>`;
+  return html`<section class="panel att-strip" id="att-strip">${me}<div class="all"><div class="me-now"><small>오늘 전체 출결</small><b class="${checked ? 'ok' : n ? 'warn' : ''}">${checked ? '체크 완료' : n ? '체크 전' : '배정 없음'}</b></div>${checked ? html`<dl>${cell('출근', n - late - gone)}${cell('지각', late, 'warn')}${cell('결근', gone, 'bad')}${cell('잔업', d.roster.filter((e) => e.ot).length, 'ot-text')}</dl>` : n > 0 && html`<dl>${cell('배정', n)}</dl>`}${n > 0 && html`<button type="button" class="btn ${checked ? '' : 'primary'}" data-act="att-open" data-date="${today}" data-key="strip-att">${checked ? '출결 수정' : '출근 체크'}</button>`}${id === 'none' && html`<button type="button" class="link" data-act="admin-pick" data-key="admin-pick">내 출결 표시</button>`}</div></section>`;
 }
 on('admin-pick', async () => {
   const cur = state.settings.adminId || '', ps = activePeople(state).sort((a, b) => a.name.localeCompare(b.name, 'ko'));
@@ -2433,7 +2637,8 @@ const GUIDES = {
   calendar: [
     ['.month-nav', '볼 달 고르기', '화살표나 연도·월 선택으로 옮기고, 오늘 버튼을 누르면 이번 달로 돌아옵니다.'],
     ['.cal-sum', '이 달 합계', '총물량, 슈트물량, 근무일, 인원이 부족한 날을 보여 줍니다.'],
-    ['.legend', '색으로 상태 보기', '초록은 정상, 빨강은 인원 부족, 주황은 휴무 충돌이나 미배정입니다.'],
+    ['.legend', '색으로 상태 보기', '초록은 정상, 빨강은 인원 부족, 주황은 휴무 충돌이나 미배정입니다. 보라색 표시는 잔업한 날입니다.'],
+    ['[data-key="ot-open"]', '잔업 현황', '누가 언제 몇 시간 잔업했는지 사람별로 모아 봅니다.'],
     ['.cell.today||.cell[data-date]', '날짜를 누르세요', '물량과 필요 인원을 넣고 명단을 짜는 창이 열립니다.'],
     ['#view [data-act="print-month"]', '인쇄', '달력만 뽑거나, 날짜별 명단까지 같이 뽑을 수 있습니다.'],
   ],
@@ -2534,6 +2739,8 @@ const GUIDES = {
     ['#day-foot [data-act="notice-open"]', '안내문 복사', '저장된 명단으로 카카오톡 안내문을 만듭니다.'],
   ],
   attend: [
+    ['.att-shift', '기준 근무시간', '정해진 출퇴근 시각입니다. 퇴근이 이보다 늦으면 잔업으로 계산합니다. 한 번 저장하면 다음에도 그대로 나옵니다.'],
+    ['.att-fill', '한 번에 넣기', '잔업한 사람 시각을 먼저 넣고, 나머지는 빈칸 모두 채우기로 한 번에 넣으면 빠릅니다.'],
     ['.att-list', '다른 사람만 바꾸세요', '처음에는 모두 출근입니다. 지각·결근한 사람만 누르면 됩니다.'],
     ['#attend .strip', '인원 확인', '출근, 지각, 결근 인원이 바로 계산됩니다.'],
     ['[data-act="att-clear"]', '체크 지우기', '그날 출근 표시를 모두 지웁니다. 명단은 남습니다.'],
@@ -2903,12 +3110,12 @@ function flowLine() {
 }
 function viewStats() {
   return html`<div class="toolbar">${seg('stats-type', [['all', '전체'], ...TYPES.map((t) => [t.id, t.short])], ui.stats.type, '근무 구분')}<div class="row filters"><input type="search" id="st-q" data-in="stats-q" placeholder="이름 검색" aria-label="이름 검색" value="${ui.stats.q}">${seg('stats-sort', [['desc', '많은 순'], ['asc', '적은 순']], ui.stats.sort, '정렬')}<button type="button" class="btn" data-act="sheet-open" data-key="sheet-open">월말 집계표</button><button type="button" class="btn" data-act="csv-stats">${icon('out')}CSV</button><button type="button" class="btn primary" data-act="ps-open" data-key="ps-open">${icon('copy')}개인별 안내문</button></div></div>
-${flowLine()}<p class="help">평균 대비는 같은 구분 직원들의 이 달 평균과 비교한 값이며, 함께 나눠 배정하는 셔틀과 자차는 합친 뒤 설정한 출근일 비율(${ratioText(state)})에 맞춰 평균을 냅니다. 평균보다 30% 이상이면서 2회 이상 많으면 <span class="tag warn">편중</span>으로 표시합니다. 앞으로 예정된 배정도 횟수에 포함되고, 출근 체크에서 결근으로 표시한 날은 빠집니다.</p><div class="table-wrap" id="stats-table" data-scroll="stats">${statsTable()}</div>`;
+${flowLine()}<p class="help">평균 대비는 같은 구분 직원들의 이 달 평균과 비교한 값이며, 함께 나눠 배정하는 셔틀과 자차는 합친 뒤 설정한 출근일 비율(${ratioText(state)})에 맞춰 평균을 냅니다. 평균보다 30% 이상이면서 2회 이상 많으면 <span class="tag warn">편중</span>으로 표시합니다. 앞으로 예정된 배정도 횟수에 포함되고, 출근 체크에서 결근으로 표시한 날은 빠집니다. <span class="tag ot">보라색</span> 날짜는 잔업한 날입니다.</p><div class="table-wrap" id="stats-table" data-scroll="stats">${statsTable()}</div>`;
 }
 function statsTable() {
   const rows = statRows(), max = Math.max(1, ...rows.map((r) => r.month));
   if (!rows.length) return emptyMsg('표시할 직원이 없습니다.');
-  return html`<table class="cards"><thead><tr><th>이름</th><th>구분</th><th>이 달 근무</th><th class="n">평균 대비</th><th class="n">누적</th><th>마지막 근무일</th><th>근무 날짜</th><th class="n">휴무</th><th class="n">지각</th><th class="n">결근</th><th class="n">경고</th><th></th></tr></thead><tbody>${rows.map((r) => html`<tr><td class="lead"><b>${r.name}</b>${!r.active && html` <span class="tag muted">이전 명단</span>`}</td><td data-l="구분">${typeTag(r.type)}</td><td data-l="이 달 근무"><span class="meter"><i style="width:${(r.month / max) * 100}%;background:var(--c-${r.type})"></i></span><b>${r.month}회</b>${r.heavy && html` <span class="tag warn">편중</span>`}</td><td class="n" data-l="평균 대비">${r.diff > 0 ? '+' : ''}${r.diff.toFixed(1)}</td><td class="n" data-l="누적">${r.total}회</td><td data-l="마지막 근무일">${r.last || '—'}</td><td class="dates" data-l="근무 날짜">${r.dates.length ? r.dates.map((k) => html`<button type="button" class="date-btn" data-act="open-day" data-date="${k}" aria-label="${dayLabel(k)} 열기">${+k.slice(8)}</button>`) : '—'}</td><td class="n" data-l="휴무">${r.off}일</td><td class="n" data-l="지각">${r.late}회</td><td class="n ${r.absent ? 'bad' : ''}" data-l="결근">${r.absent}회</td><td class="n ${r.warn >= WARN_LIMIT ? 'bad' : ''}" data-l="경고">${r.warn}회</td><td>${r.id && r.active && r.dates.length > 0 && html`<button type="button" class="btn small" data-act="ps-open" data-id="${r.id}" data-key="ps-${r.id}" aria-label="${r.name} 근무일 안내문">안내문</button>`}</td></tr>`)}</tbody></table>`;
+  return html`<table class="cards"><thead><tr><th>이름</th><th>구분</th><th>이 달 근무</th><th class="n">평균 대비</th><th class="n">누적</th><th>마지막 근무일</th><th>근무 날짜</th><th>잔업</th><th class="n">휴무</th><th class="n">지각</th><th class="n">결근</th><th class="n">경고</th><th></th></tr></thead><tbody>${rows.map((r) => html`<tr><td class="lead"><b>${r.name}</b>${!r.active && html` <span class="tag muted">이전 명단</span>`}</td><td data-l="구분">${typeTag(r.type)}</td><td data-l="이 달 근무"><span class="meter"><i style="width:${(r.month / max) * 100}%;background:var(--c-${r.type})"></i></span><b>${r.month}회</b>${r.heavy && html` <span class="tag warn">편중</span>`}</td><td class="n" data-l="평균 대비">${r.diff > 0 ? '+' : ''}${r.diff.toFixed(1)}</td><td class="n" data-l="누적">${r.total}회</td><td data-l="마지막 근무일">${r.last || '—'}</td><td class="dates" data-l="근무 날짜">${r.dates.length ? r.dates.map((k) => html`<button type="button" class="date-btn ${r.otDates.includes(k) ? 'ot' : ''}" data-act="open-day" data-date="${k}" aria-label="${dayLabel(k)}${r.otDates.includes(k) ? ' 잔업' : ''} 열기">${+k.slice(8)}</button>`) : '—'}</td><td data-l="잔업">${r.ot ? html`<button type="button" class="tag ot" data-act="ot-open" data-key2="${r.key}" data-key="ot-p-${r.key}" aria-label="${r.name} 잔업 자세히">${r.ot}일 · ${durText(r.otMin)}</button>` : '—'}</td><td class="n" data-l="휴무">${r.off}일</td><td class="n" data-l="지각">${r.late}회</td><td class="n ${r.absent ? 'bad' : ''}" data-l="결근">${r.absent}회</td><td class="n ${r.warn >= WARN_LIMIT ? 'bad' : ''}" data-l="경고">${r.warn}회</td><td>${r.id && r.active && r.dates.length > 0 && html`<button type="button" class="btn small" data-act="ps-open" data-id="${r.id}" data-key="ps-${r.id}" aria-label="${r.name} 근무일 안내문">안내문</button>`}</td></tr>`)}</tbody></table>`;
 }
 on('stats-type', (el) => { ui.stats.type = el.dataset.v; render(); });
 on('stats-sort', (el) => { ui.stats.sort = el.dataset.v; render(); });
@@ -3006,7 +3213,7 @@ function viewExport() {
   const ds = monthDates(ui.month).filter((k) => state.days[k]), item = (t, d, b) => html`<li><div><b>${t}</b><p>${d}</p></div><div class="row">${b}</div></li>`;
   const daySel = (id) => html`<select id="${id}" aria-label="날짜">${ds.map((k) => html`<option value="${k}" ${k === today ? new Safe('selected') : ''}>${dayLabel(k)}</option>`)}</select>`;
   return html`<section class="panel"><div class="panel-head"><h2>급여 자료</h2></div><ul class="exports">
-${item('월말 근무 집계표', '직원별 출근·지각·결근 일수와 근무 날짜를 인쇄하거나 엑셀 파일로 받습니다.', html`<button type="button" class="btn primary" data-act="sheet-open" data-key="sheet-open">집계표 열기</button>`)}</ul></section>
+${item('월말 근무 집계표', '직원별 출근·지각·결근 일수와 잔업 시간, 근무 날짜를 인쇄하거나 엑셀 파일로 받습니다.', html`<button type="button" class="btn primary" data-act="sheet-open" data-key="sheet-open">집계표 열기</button>`)}</ul></section>
 <section class="panel"><div class="panel-head"><h2>CSV <small>엑셀에서 한글이 깨지지 않는 UTF-8 BOM 형식</small></h2></div><ul class="exports">
 ${item('월간 근무표', '물량, 필요·배정·부족 인원, 구분별 명단, 휴무·출근 불가', html`<button type="button" class="btn" data-act="csv-month">CSV 받기</button>`)}
 ${item('개인별 근무 통계', '근무 횟수, 마지막 근무일, 근무 날짜, 휴무 횟수 (경고는 제외)', html`<button type="button" class="btn" data-act="csv-stats">CSV 받기</button>`)}
@@ -3054,9 +3261,9 @@ on('share-view', () => {
 });
 on('share-app', async () => {
   const personal = $('sh-personal').checked;
-  if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·표시명·계약일과 경고, 지각·결근 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
+  if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근, 출퇴근 시각까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·표시명·계약일과 경고, 지각·결근, 출퇴근 시각과 잔업 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
   const data = clone(state); data.trash = [];
-  if (!personal) { stripPersonal(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); d.roster.forEach((e) => { delete e.ex; delete e.att; }); } }
+  if (!personal) { stripPersonal(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); delete d.shift; d.roster.forEach((e) => { for (const f of ['ex', 'att', 'in', 'out', 'ot']) delete e[f]; }); } }
   const payload = JSON.stringify({ uid: newId('s'), data }).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   download(`물류센터_통합근무관리_${today}${personal ? '_개인정보포함' : ''}.html`, appSource(payload), 'text/html;charset=utf-8'); toast('프로그램 파일을 저장했습니다', 'ok');
 });
