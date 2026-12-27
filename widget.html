@@ -62,25 +62,27 @@ function summary(st) {
     const next = Object.keys(st.days).sort().find((k) =&gt; k &gt; today &amp;&amp; roster(k).some((x) =&gt; x.id === id));
     me = { now: e ? ({ absent: &quot;결근&quot;, late: &quot;지각&quot;, ok: &quot;출근&quot; }[e.att] || &quot;출근 예정&quot;) : isOff(p, today) ? &quot;휴무&quot; : &quot;근무 없음&quot;, next: next ? label(next) : &quot;&quot; };
   }
-  const ends = st.people.filter((x) =&gt; x.active &amp;&amp; x.contractEnd).map((x) =&gt; x.contractEnd), count = (f) =&gt; ends.filter(f).length;
-  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) =&gt; k === today), tomorrow: count((k) =&gt; k === day(1)), over: count((k) =&gt; k &lt; today) }, at: Date.now() };
+  const ends = st.people.filter((x) =&gt; x.active &amp;&amp; x.contractEnd).map((x) =&gt; x.contractEnd), count = (f) =&gt; ends.filter(f).length, lead = Math.max(1, ...alertRule(st).days);
+  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) =&gt; k === today), tomorrow: count((k) =&gt; k === day(1)), lead, soon: count((k) =&gt; k &gt; day(1) &amp;&amp; k &lt;= day(lead)), over: count((k) =&gt; k &lt; today) }, at: Date.now() };
 }
 
-/* ---------- 계약 만료 아이폰 알림: 하루 전과 당일 오전 9시 ---------- */
+/* ---------- 계약 만료 아이폰 알림: 프로그램에서 고른 날과 시각 ---------- */
 const SHOW_NAMES = true;                                                  // 알림에 이름을 넣지 않으려면 false
 const ALARM = &quot;work-schedule-contract-&quot;;
 async function clearAlarms() { const old = (await Notification.allPending()).map((n) =&gt; n.identifier).filter((x) =&gt; String(x).startsWith(ALARM)); if (old.length) await Notification.removePending(old); }
+const alertRule = (st) =&gt; { const a = st.settings.contractAlert || {}; return { days: Array.isArray(a.days) ? a.days : [1, 0], time: /^\d\d:\d\d$/.test(a.time) ? a.time : &quot;09:00&quot; }; };
+const ahead = (n) =&gt; (n === 0 ? &quot;오늘&quot; : n === 1 ? &quot;내일&quot; : n + &quot;일 뒤&quot;);
 async function setAlarms(st) {
   await clearAlarms();
-  const by = {}, add = (at, kind, name) =&gt; { const when = new Date(at + &quot;T09:00:00+09:00&quot;); if (when &gt; new Date() &amp;&amp; at &lt;= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
-  for (const p of st.people) if (p.active &amp;&amp; p.contractEnd) { add(new Date(Date.parse(p.contractEnd) - 86400e3).toISOString().slice(0, 10), &quot;내일&quot;, p.name); add(p.contractEnd, &quot;오늘&quot;, p.name); }
+  const rule = alertRule(st), by = {}, add = (at, kind, name) =&gt; { const when = new Date(at + &quot;T&quot; + rule.time + &quot;:00+09:00&quot;); if (when &gt; new Date() &amp;&amp; at &lt;= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
+  for (const p of st.people) if (p.active &amp;&amp; p.contractEnd) for (const n of rule.days) add(new Date(Date.parse(p.contractEnd) - n * 86400e3).toISOString().slice(0, 10), ahead(n), p.name);
   for (const k of Object.keys(by).sort().slice(0, 40)) {
     const a = by[k], n = new Notification(); n.identifier = ALARM + k; n.title = &quot;근로계약 &quot; + a.kind + &quot; 만료 &quot; + a.names.length + &quot;명&quot;;
     n.body = SHOW_NAMES ? a.names.join(&quot;, &quot;) : &quot;출결관리에서 확인하세요.&quot;; n.openURL = SITE; n.setTriggerDate(a.when); await n.schedule();
   }
   return Object.keys(by).length;
 }
-const contractLine = (s) =&gt; { const c = s.contract; return c ? [c.today &amp;&amp; &quot;오늘 &quot; + c.today, c.tomorrow &amp;&amp; &quot;내일 &quot; + c.tomorrow, c.over &amp;&amp; &quot;지남 &quot; + c.over].filter(Boolean).join(&quot; · &quot;) : &quot;&quot;; };
+const contractLine = (s) =&gt; { const c = s.contract; return c ? [c.today &amp;&amp; &quot;오늘 &quot; + c.today, c.tomorrow &amp;&amp; &quot;내일 &quot; + c.tomorrow, c.soon &amp;&amp; c.lead + &quot;일 안 &quot; + c.soon, c.over &amp;&amp; &quot;지남 &quot; + c.over].filter(Boolean).join(&quot; · &quot;) : &quot;&quot;; };
 
 /* ---------- 인터넷이 안 되면 마지막 숫자를 보여 준다 ---------- */
 const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), &quot;work-schedule-widget.json&quot;);
@@ -158,7 +160,7 @@ async function menu() {
   if (i === 0) await build(await getData(), &quot;small&quot;).presentSmall();
   if (i === 1) await build(await getData(), &quot;medium&quot;).presentMedium();
   if (i === 2 &amp;&amp; (await askLogin())) await say(&quot;로그인했습니다&quot;, &quot;위젯은 잠시 뒤 새로 고쳐집니다.&quot;);
-  if (i === 3) { try { const n = await setAlarms(await load()); await say(&quot;알림을 예약했습니다&quot;, (n ? &quot;앞으로 45일 안에 &quot; + n + &quot;번 울립니다. &quot; : &quot;45일 안에 만료되는 계약이 없습니다. &quot;) + &quot;하루 전과 당일 오전 9시에 알려 드리고, 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다.&quot;); } catch (e) { await say(&quot;알림을 예약하지 못했습니다&quot;, &quot;아이폰 설정 &gt; 알림 &gt; Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요.&quot;); } }
+  if (i === 3) { try { const n = await setAlarms(await load()); await say(&quot;알림을 예약했습니다&quot;, (n ? &quot;앞으로 45일 안에 &quot; + n + &quot;번 울립니다. &quot; : &quot;45일 안에 만료되는 계약이 없습니다. &quot;) + &quot;알릴 날과 시각은 프로그램의 계약일 관리에서 바꿉니다. 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다.&quot;); } catch (e) { await say(&quot;알림을 예약하지 못했습니다&quot;, &quot;아이폰 설정 &gt; 알림 &gt; Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요.&quot;); } }
   if (i === 4) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say(&quot;로그아웃했습니다&quot;, &quot;이 폰에 저장된 위젯 로그인 정보를 지웠습니다.&quot;); }
 }
 if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
@@ -166,7 +168,7 @@ Script.complete();
 </textarea>
 <h2>3. 붙여넣고 로그인</h2><ol><li>Scriptable을 열고 오른쪽 위 <b>+</b>를 누릅니다.</li><li>빈 화면에 <b>붙여넣기</b> 합니다.</li><li>위쪽 제목을 눌러 이름을 <b>출근표</b>로 바꿉니다.</li><li>오른쪽 아래 <b>▶</b>를 누르고, 근무관리 연동에 쓰는 이메일과 비밀번호로 로그인합니다.</li></ol>
 <h2>4. 홈 화면에 추가</h2><ol><li>홈 화면 빈 곳을 길게 누르고 <b>편집 → 위젯 추가</b>를 누릅니다.</li><li><b>Scriptable</b>을 찾아 작은 크기나 중간 크기를 추가합니다.</li><li>추가한 위젯을 길게 누르고 <b>위젯 편집</b> → Script에서 <b>출근표</b>를 고릅니다.</li></ol>
-<h2>5. 계약 만료 알림 켜기</h2><ol><li>Scriptable에서 <b>출근표</b>를 눌러 실행하고 <b>계약 만료 알림 켜기</b>를 누릅니다.</li><li>알림 허용을 물으면 <b>허용</b>을 누릅니다. 만료 하루 전과 당일 오전 9시에 울립니다.</li></ol>
+<h2>5. 계약 만료 알림 켜기</h2><ol><li>Scriptable에서 <b>출근표</b>를 눌러 실행하고 <b>계약 만료 알림 켜기</b>를 누릅니다.</li><li>알림 허용을 물으면 <b>허용</b>을 누릅니다. 알릴 날과 시각은 프로그램의 <b>인원 관리 → 계약일 관리</b>에서 정합니다.</li></ol>
 <h2>이미 위젯을 쓰고 있다면</h2><p>코드를 다시 복사한 뒤, Scriptable에서 <b>출근표</b> 오른쪽 위 <b>…</b>를 눌러 기존 코드를 전부 지우고 붙여넣으세요. 로그인은 유지됩니다.</p>
 <p class="s">위젯은 아이폰이 정한 때에 새로 고쳐지므로 15분 이상 늦을 수 있습니다. 비밀번호는 저장하지 않으며 로그인 정보는 아이폰 키체인에만 보관합니다.</p>
 <script>document.getElementById('b').onclick=async()=>{const t=document.getElementById('t'),m=document.getElementById('m');let ok=false;try{await navigator.clipboard.writeText(t.value);ok=true}catch(e){t.focus();t.setSelectionRange(0,t.value.length);ok=document.execCommand('copy')}m.textContent=ok?'복사했습니다. Scriptable에 붙여넣으세요.':'자동 복사가 막혔습니다. 아래 칸을 길게 눌러 전체 선택 후 복사하세요.'}</script></body></html>

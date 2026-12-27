@@ -134,6 +134,7 @@ button.save-state{border:0;background:none;padding:6px;cursor:pointer;font:inher
 @media(max-width:700px){.top-right .save-state.sync{display:inline-flex;min-width:36px;min-height:36px;justify-content:center}.save-state.sync span{display:none}.att-strip .all{margin-left:0;width:100%}.att-strip .me{flex-basis:100%;padding-bottom:12px;border-bottom:1px solid var(--line)}.att-strip .all .btn{margin-left:auto}}
 #newbie .muted{margin-top:12px}.none-new{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 0}.new-form .lab{display:grid;gap:5px;font-size:13px;color:var(--ink2)}
 .contracts input[type=date]{min-width:136px}.contract-alert td{padding:9px 6px}#ct-list{margin-top:10px}
+.ct-alert{display:grid;gap:9px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:var(--r)}.ct-alert .muted{margin:0}.ct-time{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ct-time input{width:150px;min-height:40px}
 /* 모달 */
 .overlay{position:fixed;inset:0;background:rgba(20,30,48,.42);z-index:100;display:grid;place-items:center;padding:20px}.modal{background:#fff;border-radius:8px;width:min(620px,100%);max-height:calc(100dvh - 40px);display:flex;flex-direction:column;box-shadow:0 10px 34px rgba(18,30,52,.2)}.modal.wide{width:min(780px,100%);height:calc(100dvh - 40px);max-height:920px}.modal.small{width:min(500px,100%)}
 .modal-head{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 18px;border-bottom:1px solid var(--line)}.modal-head h2{font-size:16px}.modal-body{padding:14px 18px;overflow-y:auto;overscroll-behavior:contain;flex:1}.modal-foot{display:flex;gap:8px;padding:11px 18px;border-top:1px solid var(--line);flex-wrap:wrap;justify-content:flex-end;align-items:center}.ask-msg{white-space:pre-line;margin-bottom:8px}.day-nav{display:flex;align-items:center;gap:4px}
@@ -250,7 +251,7 @@ const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
   notice: { body: DEFAULT_TEMPLATE, style: 0, personal: PERSONAL_TEMPLATE },
-  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '' },
+  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' } },
 });
 const blankDay = () => ({ volume: null, chuteRaw: null, need: null, unavailable: [], roster: [], mode: 'auto', exceptions: [], offSnap: [], savedAt: null });
 
@@ -696,6 +697,7 @@ function migrateLegacy(src, today = todayKST()) {
 }
 
 /** 현재 버전 데이터 검사. 형식이 깨졌으면 예외, 사소한 문제는 정리하고 notes 로 알린다. */
+const CONTRACT_DAYS = [30, 14, 7, 3, 2, 1, 0], isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);   // 계약 만료 알림: 며칠 전, 몇 시
 function sanitizeState(src) {
   if (!isObj(src)) throw new DataError('데이터가 비어 있거나 형식이 다릅니다.');
   if (typeof src.schemaVersion !== 'number') throw new DataError('데이터 버전을 확인할 수 없습니다.');
@@ -742,6 +744,7 @@ function sanitizeState(src) {
   }
   for (const t of Array.isArray(src.trash) ? src.trash : []) if (isObj(t) && isDate(t.date)) { try { st.trash.push({ id: okId(t.id) ? t.id : newId('t'), date: t.date, at: stamp(t.at), day: cleanDay(t.date, t.day) }); } catch { /* 손상된 보관 항목은 버림 */ } }
   if (isObj(src.notice)) { if (typeof src.notice.body === 'string' && src.notice.body.trim()) st.notice.body = src.notice.body.slice(0, 5000); if ([0, 1, 2].includes(src.notice.style)) st.notice.style = src.notice.style; if (typeof src.notice.personal === 'string' && src.notice.personal.trim()) st.notice.personal = src.notice.personal.slice(0, 5000); }
+  if (isObj(src.settings) && isObj(src.settings.contractAlert)) { const a = src.settings.contractAlert; if (Array.isArray(a.days)) st.settings.contractAlert.days = CONTRACT_DAYS.filter((n) => a.days.includes(n)); if (isTime(a.time)) st.settings.contractAlert.time = a.time; }
   if (isObj(src.settings)) { st.settings.centerName = str(src.settings.centerName, 40) || '물류센터'; st.settings.lastBackupAt = stamp(src.settings.lastBackupAt); if (src.settings.adminId === 'none' || st.people.some((p) => p.id === src.settings.adminId)) st.settings.adminId = src.settings.adminId; const f = src.settings.flowRatio; if (isObj(f) && validRatio(f.shuttle) && validRatio(f.car)) st.settings.flowRatio = { shuttle: f.shuttle, car: f.car }; const k = src.settings.streak; if (isObj(k) && STREAK_CHOICES.includes(k.max)) st.settings.streak = { max: k.max, fixed: k.fixed === true }; }
   return { state: st, notes };
 }
@@ -2040,20 +2043,21 @@ const contractLeft = (p) => (p.contractEnd ? Math.round((Date.parse(p.contractEn
 const contractText = (n) => (n < 0 ? `${-n}일 지남` : n === 0 ? '오늘 만료' : n === 1 ? '내일 만료' : `D-${n}`);
 const contractTag = (p) => { const n = contractLeft(p); return n != null && n <= 30 && html` <span class="tag ${n <= 0 ? 'bad' : n === 1 ? 'warn' : 'muted'}">${contractText(n)}</span>`; };
 const byContract = (a, b) => (a.contractEnd || '9') < (b.contractEnd || '9') ? -1 : (a.contractEnd || '9') > (b.contractEnd || '9') ? 1 : a.name.localeCompare(b.name, 'ko');
-const contractDue = (max = 1) => activePeople(state).filter((p) => { const n = contractLeft(p); return n != null && n <= max; }).sort(byContract);
+const contractLead = () => Math.max(1, ...state.settings.contractAlert.days);   // 며칠 전부터 상단에 표시할지
+const contractDue = (max = contractLead()) => activePeople(state).filter((p) => { const n = contractLeft(p); return n != null && n <= max; }).sort(byContract);
 function contractBanner() {
   const due = contractDue(); if (!due.length) return '';
   const part = (label, f) => { const l = due.filter((p) => f(contractLeft(p))); return l.length > 0 && html`<span><b>${label}</b> ${l.slice(0, 5).map((p) => p.name).join(', ')}${l.length > 5 ? ` 외 ${l.length - 5}명` : ''}</span>`; };
-  return html`<div class="banner ${due.some((p) => contractLeft(p) <= 0) ? 'bad' : 'warn'}" id="contract-banner"><b>근로계약 만료</b>${part('오늘', (n) => n === 0)}${part('내일', (n) => n === 1)}${part('지남', (n) => n < 0)}<button type="button" class="btn small" data-act="contract-open" data-key="contract-banner">계약일 관리</button></div>`;
+  return html`<div class="banner ${due.some((p) => contractLeft(p) <= 0) ? 'bad' : 'warn'}" id="contract-banner"><b>근로계약 만료</b>${part('오늘', (n) => n === 0)}${part('내일', (n) => n === 1)}${part(`${contractLead()}일 안`, (n) => n > 1)}${part('지남', (n) => n < 0)}<button type="button" class="btn small" data-act="contract-open" data-key="contract-banner">계약일 관리</button></div>`;
 }
-/* 하루 전·당일에 프로그램을 열면 한 번 창으로 알린다 (기기마다 하루 한 번, 새로 해당된 사람이 생기면 다시) */
+/* 고른 날에 프로그램을 열면 한 번 창으로 알린다 (기기마다 하루 한 번, 새로 해당된 사람이 생기면 다시) */
 const CONTRACT_SEEN = () => storeKey() + ':contract-seen';
 const contractSeen = () => { try { const s = JSON.parse(safeStorage.get(CONTRACT_SEEN())); return s && s.date === today ? s.ids : []; } catch { return []; } };
 const contractKey = (p) => p.id + p.contractEnd;
 const markContractSeen = () => writeStorage(CONTRACT_SEEN(), JSON.stringify({ date: today, ids: contractDue().map(contractKey) }));
 async function notifyContracts() {
   if (blocked || modals.length || guide || hasUnsaved() || document.visibilityState !== 'visible') return;
-  const list = contractDue().filter((p) => contractLeft(p) >= 0), seen = contractSeen(); if (list.every((p) => seen.includes(contractKey(p)))) return;
+  const list = contractDue().filter((p) => state.settings.contractAlert.days.includes(contractLeft(p))), seen = contractSeen(); if (list.every((p) => seen.includes(contractKey(p)))) return;
   markContractSeen();
   if (await ask('근로계약 만료 알림', '계약을 갱신했다면 새 만료일을 넣어 주세요.', [{ label: '계약일 관리', value: true, kind: 'primary' }], html`<table class="plain contract-alert"><tbody>${list.map((p) => html`<tr><td><b>${p.name}</b></td><td>${typeTag(p.type)}</td><td>${dayLabel(p.contractEnd)}</td><td>${contractTag(p)}</td></tr>`)}</tbody></table>`, '확인')) openContracts();
 }
@@ -2061,12 +2065,22 @@ function startContracts() { setInterval(notifyContracts, 1500); }
 
 let contractUi = null;
 function openContracts() {
-  contractUi = { q: '', edits: {} };
-  openModal({ id: 'contract', title: '근로계약일 관리', size: 'wide', body: html`<p class="help">만료일 <b>하루 전</b>과 <b>당일</b>에 알려 드립니다. 만료가 가까운 순서입니다.</p><input type="search" id="ct-q" data-in="ct-q" placeholder="이름 검색" aria-label="직원 검색"><div id="ct-list" data-scroll="contract"></div><p class="field-msg" id="ct-msg" role="alert"></p>`,
+  contractUi = { q: '', edits: {}, days: [...state.settings.contractAlert.days], time: state.settings.contractAlert.time };
+  openModal({ id: 'contract', title: '근로계약일 관리', size: 'wide', body: html`<section class="ct-alert" aria-label="알림 설정"><b>언제 알릴까요?</b><div class="chips" id="ct-days"></div><label class="ct-time">아이폰 알림 시각<input type="time" id="ct-time" data-in="ct-time" value="${contractUi.time}"></label><p class="muted" id="ct-when"></p></section><input type="search" id="ct-q" data-in="ct-q" placeholder="이름 검색" aria-label="직원 검색"><div id="ct-list" data-scroll="contract"></div><p class="field-msg" id="ct-msg" role="alert"></p>`,
     foot: html`<span class="grow"></span><button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn primary" data-act="ct-save" data-key="ct-save">저장</button>`,
-    beforeClose: async () => !contractChanges().length || Boolean(await ask('저장하지 않은 변경이 있어요', '입력한 계약일을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])), onClose: () => { contractUi = null; render(); } });
-  drawContracts();
+    beforeClose: async () => !(contractChanges().length || alertChanged()) || Boolean(await ask('저장하지 않은 변경이 있어요', '입력한 내용을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])), onClose: () => { contractUi = null; render(); } });
+  drawContractAlert(); drawContracts();
 }
+const alertChanged = () => { const a = state.settings.contractAlert; return contractUi.time !== a.time || contractUi.days.join() !== a.days.join(); };
+const alertDayLabel = (n) => (n === 0 ? '당일' : n === 1 ? '하루 전' : `${n}일 전`);
+function timeText(t) { const h = +t.slice(0, 2), m = +t.slice(3); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}시${m ? ` ${m}분` : ''}`; }
+function drawContractAlert() {
+  const u = contractUi;
+  fill('ct-days', CONTRACT_DAYS.map((n) => html`<button type="button" class="chip ${u.days.includes(n) ? 'on' : ''}" data-act="ct-day" data-n="${n}" data-key="ct-day-${n}" aria-pressed="${String(u.days.includes(n))}">${alertDayLabel(n)}</button>`));
+  $('ct-when').textContent = !u.days.length ? '알림이 꺼집니다. 프로그램 맨 위 표시는 하루 전부터 그대로 나옵니다.' : !isTime(u.time) ? '시각을 넣어 주세요.' : `${u.days.map(alertDayLabel).join(', ')} ${timeText(u.time)}에 아이폰 알림이 울립니다. 프로그램에서는 그날 처음 열 때 알려 드립니다.`;
+}
+on('ct-day', (el) => { const n = +el.dataset.n, u = contractUi; u.days = CONTRACT_DAYS.filter((d) => (d === n ? !u.days.includes(n) : u.days.includes(d))); drawContractAlert(); });
+onInput('ct-time', (el) => { contractUi.time = el.value; $('ct-msg').textContent = ''; el.setAttribute('aria-invalid', 'false'); drawContractAlert(); });
 const contractValue = (p) => ({ contractStart: p.contractStart, contractEnd: p.contractEnd, ...contractUi.edits[p.id] });
 const contractChanges = () => activePeople(state).filter((p) => { const v = contractValue(p); return v.contractStart !== p.contractStart || v.contractEnd !== p.contractEnd; });
 function drawContracts() {
@@ -2080,10 +2094,12 @@ onInput('ct-date', (el) => { contractUi.edits[el.dataset.id] = { ...contractUi.e
 on('ct-save', async () => {
   const list = contractChanges(), bad = list.find((p) => { const v = contractValue(p); return [v.contractStart, v.contractEnd].some((d) => d && !isDate(d)) || (v.contractStart && v.contractEnd && v.contractEnd < v.contractStart); });
   if (bad) { contractUi.q = ''; $('ct-q').value = ''; drawContracts(); $('ct-msg').textContent = `${bad.name} 님의 만료일이 작성일보다 빠르거나 날짜가 잘못되었습니다.`; const i = document.querySelector(`[data-key="ct-${bad.id}-contractEnd"]`); i.setAttribute('aria-invalid', 'true'); i.focus(); return; }
-  if (!list.length) { toast('바뀐 내용이 없습니다'); return; }
+  const alert = alertChanged() && { days: [...contractUi.days], time: contractUi.time };
+  if (alert && !isTime(alert.time)) { $('ct-msg').textContent = '알림 시각을 넣어 주세요.'; $('ct-time').setAttribute('aria-invalid', 'true'); $('ct-time').focus(); return; }
+  if (!list.length && !alert) { toast('바뀐 내용이 없습니다'); return; }
   const next = list.map((p) => [p.id, contractValue(p)]);
-  if (!commit(`계약일 ${list.length}명 저장`, (st) => { for (const [id, v] of next) Object.assign(personOf(st, id), v); })) return;
-  markContractSeen(); contractUi.edits = {}; await closeModal('contract', true); toast(`${list.length}명의 계약일을 저장했습니다`, 'ok');
+  if (!commit(list.length ? `계약일 ${list.length}명 저장` : '계약 알림 설정 변경', (st) => { if (alert) st.settings.contractAlert = alert; for (const [id, v] of next) Object.assign(personOf(st, id), v); })) return;
+  markContractSeen(); contractUi.edits = {}; await closeModal('contract', true); toast(list.length ? `${list.length}명의 계약일을 저장했습니다` : '알림 설정을 저장했습니다', 'ok');
 });
 
 /* ============================================================
@@ -2325,7 +2341,7 @@ const GUIDES = {
   people: [
     ['#view [data-act="people-tab"]', '구분별로 보기', '고정·셔틀·자차·가용으로 나눠 봅니다. 숫자는 인원수입니다.'],
     ['#view [data-act="person-new"]', '한 명 추가', '이름과 구분만 넣어도 등록됩니다. 나머지는 나중에 채워도 됩니다.'],
-    ['[data-key="contract-open"]', '근로계약일', '직원별 계약 작성일과 만료일을 한 번에 넣습니다. 만료 하루 전과 당일에 알려 드립니다.'],
+    ['[data-key="contract-open"]', '근로계약일', '직원별 계약 작성일과 만료일을 한 번에 넣습니다. 며칠 전, 몇 시에 알릴지도 여기서 정합니다.'],
     ['#view .toolbar [data-act="bulk-open"]', '여러 명 한 번에', '엑셀 표를 복사해 그대로 붙여넣으세요.'],
     ['#pp-q', '검색', '이름, 표시명, 전화번호로 찾습니다.'],
     ['#people-table [data-act="off-person"]', '휴무 정하기', '그 직원의 휴무 달력으로 바로 이동합니다.'],

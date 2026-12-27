@@ -55,25 +55,27 @@ function summary(st) {
     const next = Object.keys(st.days).sort().find((k) => k > today && roster(k).some((x) => x.id === id));
     me = { now: e ? ({ absent: "결근", late: "지각", ok: "출근" }[e.att] || "출근 예정") : isOff(p, today) ? "휴무" : "근무 없음", next: next ? label(next) : "" };
   }
-  const ends = st.people.filter((x) => x.active && x.contractEnd).map((x) => x.contractEnd), count = (f) => ends.filter(f).length;
-  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) => k === today), tomorrow: count((k) => k === day(1)), over: count((k) => k < today) }, at: Date.now() };
+  const ends = st.people.filter((x) => x.active && x.contractEnd).map((x) => x.contractEnd), count = (f) => ends.filter(f).length, lead = Math.max(1, ...alertRule(st).days);
+  return { today: info(today), tomorrow: info(day(1)), me, contract: { today: count((k) => k === today), tomorrow: count((k) => k === day(1)), lead, soon: count((k) => k > day(1) && k <= day(lead)), over: count((k) => k < today) }, at: Date.now() };
 }
 
-/* ---------- 계약 만료 아이폰 알림: 하루 전과 당일 오전 9시 ---------- */
+/* ---------- 계약 만료 아이폰 알림: 프로그램에서 고른 날과 시각 ---------- */
 const SHOW_NAMES = true;                                                  // 알림에 이름을 넣지 않으려면 false
 const ALARM = "work-schedule-contract-";
 async function clearAlarms() { const old = (await Notification.allPending()).map((n) => n.identifier).filter((x) => String(x).startsWith(ALARM)); if (old.length) await Notification.removePending(old); }
+const alertRule = (st) => { const a = st.settings.contractAlert || {}; return { days: Array.isArray(a.days) ? a.days : [1, 0], time: /^\d\d:\d\d$/.test(a.time) ? a.time : "09:00" }; };
+const ahead = (n) => (n === 0 ? "오늘" : n === 1 ? "내일" : n + "일 뒤");
 async function setAlarms(st) {
   await clearAlarms();
-  const by = {}, add = (at, kind, name) => { const when = new Date(at + "T09:00:00+09:00"); if (when > new Date() && at <= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
-  for (const p of st.people) if (p.active && p.contractEnd) { add(new Date(Date.parse(p.contractEnd) - 86400e3).toISOString().slice(0, 10), "내일", p.name); add(p.contractEnd, "오늘", p.name); }
+  const rule = alertRule(st), by = {}, add = (at, kind, name) => { const when = new Date(at + "T" + rule.time + ":00+09:00"); if (when > new Date() && at <= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
+  for (const p of st.people) if (p.active && p.contractEnd) for (const n of rule.days) add(new Date(Date.parse(p.contractEnd) - n * 86400e3).toISOString().slice(0, 10), ahead(n), p.name);
   for (const k of Object.keys(by).sort().slice(0, 40)) {
     const a = by[k], n = new Notification(); n.identifier = ALARM + k; n.title = "근로계약 " + a.kind + " 만료 " + a.names.length + "명";
     n.body = SHOW_NAMES ? a.names.join(", ") : "출결관리에서 확인하세요."; n.openURL = SITE; n.setTriggerDate(a.when); await n.schedule();
   }
   return Object.keys(by).length;
 }
-const contractLine = (s) => { const c = s.contract; return c ? [c.today && "오늘 " + c.today, c.tomorrow && "내일 " + c.tomorrow, c.over && "지남 " + c.over].filter(Boolean).join(" · ") : ""; };
+const contractLine = (s) => { const c = s.contract; return c ? [c.today && "오늘 " + c.today, c.tomorrow && "내일 " + c.tomorrow, c.soon && c.lead + "일 안 " + c.soon, c.over && "지남 " + c.over].filter(Boolean).join(" · ") : ""; };
 
 /* ---------- 인터넷이 안 되면 마지막 숫자를 보여 준다 ---------- */
 const fm = FileManager.local(), FILE = fm.joinPath(fm.documentsDirectory(), "work-schedule-widget.json");
@@ -151,7 +153,7 @@ async function menu() {
   if (i === 0) await build(await getData(), "small").presentSmall();
   if (i === 1) await build(await getData(), "medium").presentMedium();
   if (i === 2 && (await askLogin())) await say("로그인했습니다", "위젯은 잠시 뒤 새로 고쳐집니다.");
-  if (i === 3) { try { const n = await setAlarms(await load()); await say("알림을 예약했습니다", (n ? "앞으로 45일 안에 " + n + "번 울립니다. " : "45일 안에 만료되는 계약이 없습니다. ") + "하루 전과 당일 오전 9시에 알려 드리고, 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다."); } catch (e) { await say("알림을 예약하지 못했습니다", "아이폰 설정 > 알림 > Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요."); } }
+  if (i === 3) { try { const n = await setAlarms(await load()); await say("알림을 예약했습니다", (n ? "앞으로 45일 안에 " + n + "번 울립니다. " : "45일 안에 만료되는 계약이 없습니다. ") + "알릴 날과 시각은 프로그램의 계약일 관리에서 바꿉니다. 위젯이 새로 고쳐질 때마다 자동으로 맞춥니다."); } catch (e) { await say("알림을 예약하지 못했습니다", "아이폰 설정 > 알림 > Scriptable에서 알림을 허용했는지, 인터넷이 되는지 확인하세요."); } }
   if (i === 4) { try { await clearAlarms(); } catch (e) { /* 예약된 알림 없음 */ } if (Keychain.contains(KEY)) Keychain.remove(KEY); if (fm.fileExists(FILE)) fm.remove(FILE); await say("로그아웃했습니다", "이 폰에 저장된 위젯 로그인 정보를 지웠습니다."); }
 }
 if (config.runsInWidget) Script.setWidget(build(await getData(), config.widgetFamily)); else await menu();
