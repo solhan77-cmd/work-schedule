@@ -227,6 +227,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 <script id="app-script">
 'use strict';
 (() => {
+const BUILD = "12월 28일 12:47";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -1186,7 +1187,25 @@ function toast(text, kind = '', undo = false) {
 const actions = new Map(), inputs = new Map();
 const register = (map) => (name, fn) => { if (map.has(name)) throw new Error('이벤트 이름 중복: ' + name); map.set(name, fn); };
 const on = register(actions), onInput = register(inputs);
+/** 아이폰은 빠르게 두 번 누르면 화면을 확대한다. 버튼을 누를 때마다 새로 그리면 touch-action만으로 막히지 않아,
+ *  연달아 누른 탭은 기본 동작(확대)을 끄고 클릭을 직접 보낸다. 글 입력칸과 전화·문자 링크는 그대로 둔다. */
+function stopTapZoom() {
+  const NATIVE = 'input:not([type=checkbox]):not([type=radio]),textarea,select,a[href]';
+  let start = null, last = null;
+  document.addEventListener('touchstart', (e) => { const t = e.touches[0]; start = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, at: e.timeStamp } : null; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const t = e.changedTouches[0], s = start, near = (a) => Math.hypot(t.clientX - a.x, t.clientY - a.y);
+    if (e.touches.length || !s || near(s) > 10 || e.timeStamp - s.at > 500) { last = null; return; }       // 밀기·길게 누르기·두 손가락
+    const again = last && s.at - last.at < 500 && near(last) < 45;
+    last = { x: t.clientX, y: t.clientY, at: e.timeStamp };
+    if (!again || !e.cancelable || e.target.closest(NATIVE)) return;
+    e.preventDefault();
+    e.target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, detail: 1, clientX: t.clientX, clientY: t.clientY }));
+  }, { passive: false });
+  document.addEventListener('dblclick', (e) => { if (!e.target.closest(NATIVE)) e.preventDefault(); });
+}
 function bindEvents() {
+  stopTapZoom();
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-act]');
     if (!el || el.disabled || el.getAttribute('aria-disabled') === 'true') return;
@@ -1318,7 +1337,7 @@ function render() {
   const warnN = activePeople(state).filter((x) => isLocked(state, x.id)).length;
   fill('nav', html`<div class="brand">${icon('logo')}<div><b>${state.settings.centerName}</b><small>통합 근무관리</small></div></div>
 ${NAV_GROUPS.map(([g, ids]) => html`<div class="nav-group"><span>${g}</span>${ids.map((id) => html`<button type="button" data-act="go" data-page="${id}" data-key="nav-${id}" class="${id === ui.page ? 'on' : ''}" ${id === ui.page ? new Safe('aria-current="page"') : ''}>${icon(PAGES[id].icon)}<span>${PAGES[id].title}</span>${id === 'warnings' && warnN > 0 && html`<em title="배정 제외 인원">${warnN}</em>`}${id === 'checkin' && attTodo() && html`<em title="오늘 출근 체크를 아직 안 했습니다">체크 전</em>`}</button>`)}</div>`)}
-<div class="nav-foot"><small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small></div>`);
+<div class="nav-foot"><small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small>${BUILD && html`<small>버전 ${BUILD}</small>`}</div>`);
   fill('bottom-nav', html`${['dashboard', 'checkin', 'calendar', 'batch', 'people'].map((id) => html`<button type="button" data-act="go" data-page="${id}" class="${id === ui.page ? 'on' : ''} ${id === 'checkin' && attTodo() ? 'todo' : ''}">${icon(PAGES[id].icon)}<span>${{ dashboard: '대시보드', checkin: '출근 체크', calendar: '근무표', batch: '일괄 입력', people: '인원' }[id]}</span></button>`)}<button type="button" data-act="nav-toggle">${icon('menu')}<span>전체 메뉴</span></button>`);
   fill('topbar', html`<button type="button" class="icon-btn only-mobile" data-act="nav-toggle" aria-label="메뉴 열기">${icon('menu')}</button><h1>${p.title}</h1>${p.month && monthNav()}
 <div class="top-right"><span id="save-slot">${saveStateView()}</span>${guideButton(ui.page)}<button type="button" class="btn" data-act="undo" ${undoStack.length ? '' : new Safe('disabled')} title="${undoStack.length ? undoStack[undoStack.length - 1].label : '되돌릴 작업 없음'}">${icon('undo')}<span class="hide-mobile">실행 취소</span></button></div>`);
