@@ -221,6 +221,13 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 .part-edit{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 12px;margin:4px 0}.part-edit label{display:grid;gap:4px;flex:1 1 200px;max-width:320px}.part-edit input{width:100%;min-width:0}#part-q{width:100%;margin-bottom:8px}#part-rest{margin-top:12px}.part-help{margin-top:10px}#nt-parts{margin-bottom:10px}.group-by{margin:10px 0}
 .dpart-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.dpart-row>span{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;min-width:0}.dpart-row select{flex:0 0 150px;width:150px}
 @media(max-width:640px){#people-table td[data-l="구분"]:has(.part){grid-column:1/-1}.part{max-width:100%;overflow:hidden;text-overflow:ellipsis}}
+/* 인원 표: 어떤 폭에서도 칸 안에서 줄이 바뀌지 않게 */
+#people-table td{white-space:nowrap}
+@media(min-width:641px) and (max-width:1500px){#people-table th,#people-table td{padding-left:7px;padding-right:7px}#people-table .part{margin-left:5px;padding:1px 5px}}
+@media(min-width:641px) and (max-width:1330px){#people-table th,#people-table td{padding-left:5px;padding-right:5px;font-size:13px}#people-table .ops .btn{padding-left:7px;padding-right:7px;font-size:12.5px}#people-table .calls{gap:3px}#people-table .tag{padding-left:4px;padding-right:4px;font-size:11.5px}}
+@media(min-width:641px) and (max-width:1240px){#people-table :is(th,td):nth-child(4),#people-table :is(th,td):nth-child(5){display:none}}
+@media(max-width:640px){#people-table td[data-l="구분"],#people-table td[data-l="계약 만료"]{grid-column:1/-1}#people-table td[data-l="계약 만료"]{order:1}#people-table td.ops{order:2}}
+@media(min-width:961px) and (max-width:1060px){#people-table :is(th,td):nth-child(8){display:none}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -232,7 +239,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 28일 22:13";
+const BUILD = "12월 28일 22:29";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
