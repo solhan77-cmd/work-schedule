@@ -227,7 +227,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 28일 12:47";
+const BUILD = "12월 28일 15:14";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -297,7 +297,7 @@ const dayLabel = (d) => `${+d.slice(5, 7)}월 ${+d.slice(8)}일 (${WEEK[dow(d)]}
 const monthLabel = (ym) => `${+ym.slice(0, 4)}년 ${+ym.slice(5)}월`;
 
 /* ---------- 숫자 ---------- */
-const scaled = (n) => Number((n * 1.5).toFixed(6));      // 기존 공식 유지: 슈트 원물량 × 1.5
+const scaled = (n) => Number((n * 1.7).toFixed(6));      // 슈트 원물량 × 1.7 (현장 기준)
 const fmt = (n) => (n == null ? '—' : Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 6 }));
 /** 빈칸 → null, 잘못된 값 → NaN */
 function parseNum(v, { max = Infinity, int = false } = {}) {
