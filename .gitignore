@@ -1,3 +1,4 @@
 # 직원 개인정보가 든 백업 파일이 실수로 올라가지 않게 막음
 *.json
 *.csv
+!weather/places.json
