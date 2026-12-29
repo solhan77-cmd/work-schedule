@@ -1,0 +1,45 @@
+name: 기상청 날씨 받기
+
+# 기상청 단기예보는 한국 시각 02·05·08·11·14·17·20·23시에 나오고 10분 뒤부터 받을 수 있다.
+# 두 번째 실행은 첫 번째가 밀리거나 실패했을 때를 위한 것으로, 이미 최신이면 바로 끝난다.
+on:
+  schedule:
+    - cron: '17,47 2,5,8,11,14,17,20,23 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write   # 받은 예보를 weather 브랜치에 올린다
+  actions: write    # 저장소에 변화가 없어도 예약 실행이 꺼지지 않게 한다
+
+concurrency:
+  group: weather
+
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: 지난 예보 가져오기
+        run: |
+          mkdir -p out
+          if git fetch --depth=1 origin weather; then git show FETCH_HEAD:weather.json > out/weather.json || rm -f out/weather.json; fi
+      - name: 기상청 예보 받기
+        env:
+          KMA_KEY: ${{ secrets.KMA_KEY }}
+        run: node weather/fetch.mjs out/weather.json
+      - name: weather 브랜치에 올리기
+        run: |
+          if [ ! -f out/changed ]; then echo "바뀐 것이 없습니다"; exit 0; fi
+          cd out
+          rm -f changed
+          git init -q -b weather
+          git add weather.json
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m '기상청 예보'
+          git -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" push -q -f "https://github.com/$GITHUB_REPOSITORY.git" weather
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: 예약 실행 유지
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/weather.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
