@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; connect-src https://identitytoolkit.googleapis.com https://jeongral3-13b02-default-rtdb.asia-southeast1.firebasedatabase.app https://securetoken.googleapis.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; connect-src https://api.met.no https://apis.data.go.kr https://identitytoolkit.googleapis.com https://jeongral3-13b02-default-rtdb.asia-southeast1.firebasedatabase.app https://securetoken.googleapis.com">
 <meta name="referrer" content="no-referrer">
 <title>물류센터 통합근무관리</title>
 <link rel="icon" href="favicon.ico?v=3" sizes="16x16">
@@ -273,6 +273,11 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 .ptime-row{display:grid;gap:9px;padding:12px 0;border-bottom:1px solid var(--line)}.ptime-row:first-child{padding-top:0}.ptime-row .seg{display:flex}.ptime-row .seg button{flex:1;min-height:42px}.ptime-row label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.ptime-row input{width:150px}.ptime-row .muted{margin:0;min-height:44px;display:flex;align-items:center}
 .pin-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:12px 0}.pin-one{display:grid;gap:1px;justify-items:center;min-height:54px;padding:7px 6px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg);color:var(--ink);min-width:0}.pin-one b{font-weight:600;max-width:100%;overflow-wrap:anywhere}.pin-one small{font-size:12px;color:var(--ink3)}.pin-one.off{background:var(--warn-s);border-color:var(--warn)}.pin-one.off b,.pin-one.off small{color:var(--warn)}
 .ver{border:0;background:none;padding:6px 0;margin:-4px 0;font:inherit;font-size:12px;color:inherit;text-align:left;cursor:default;-webkit-user-select:none;user-select:none}
+/* 인사말과 날씨 */
+.hello{margin-bottom:14px;padding:14px 16px}.hello-top{display:flex;align-items:center;gap:14px}.hello-em{font-size:34px;line-height:1.1;flex:none;white-space:nowrap}.hello h2{font-size:18px;line-height:1.35;word-break:keep-all;overflow-wrap:anywhere}.hello-top p{margin:2px 0 0;color:var(--ink2);word-break:keep-all}
+#hello-wx{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}#hello-wx:empty{display:none}.wx-row{display:flex;align-items:center;gap:12px}.wx-row p{margin:0;word-break:keep-all}.wx-row>p,.wx-say{flex:1;min-width:0}.wx-ic{font-size:26px;line-height:1.1;flex:none;min-width:36px;text-align:center}.wx-say small{display:block;color:var(--ink2);font-size:13px;margin-top:2px}.wx-say small b{color:var(--ink)}.wx-say .wx-src{color:var(--ink3);font-size:11.5px}.wx-row .link{flex:none;min-height:36px}
+.wx-form{grid-template-columns:minmax(0,1fr)}#wx-body>.btn{width:100%;margin:10px 0 0}.wx-key{display:grid;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.wx-key input{width:100%;min-width:0;box-sizing:border-box}.wx-key .muted{margin:0}
+.wx-say small span{white-space:nowrap}@media(max-width:640px){dl.mini dd{white-space:nowrap;font-size:14px;letter-spacing:-.02em}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -284,13 +289,14 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 19:11";
+const BUILD = "12월 29일 20:52";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 21;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 22;
+const WX_KEY_RE = /^[\w%+/=.-]{20,300}$/, inKorea = (lat, lon) => lat >= 32.5 && lat <= 39 && lon >= 124 && lon <= 132;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -378,7 +384,7 @@ const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
   notice: { body: DEFAULT_TEMPLATE, style: 0, group: 'type', personal: PERSONAL_TEMPLATE, smsPerson: SMS_DEFAULT.person, smsSwap: SMS_DEFAULT.swap, smsMore: [] },
-  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, punch: { in: '', out: '' }, pay: blankPay(), syncPersonal: false, parts: defaultParts() },
+  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, punch: { in: '', out: '' }, weather: { name: '', lat: 0, lon: 0, key: '' }, pay: blankPay(), syncPersonal: false, parts: defaultParts() },
   payroll: {},
 });
 const blankDay = () => ({ volume: null, chuteRaw: null, need: null, unavailable: [], roster: [], mode: 'auto', exceptions: [], offSnap: [], savedAt: null });
@@ -940,6 +946,7 @@ function sanitizeState(src) {
   if (isObj(src.settings)) st.settings.syncPersonal = src.settings.syncPersonal === true;
   st.payroll = cleanPayroll(src.payroll); if (isObj(src.settings)) st.settings.pay = cleanPaySettings(src.settings.pay);
   if (isObj(src.settings)) st.settings.work = cleanShift(src.settings.work) || st.settings.work;
+  if (isObj(src.settings) && isObj(src.settings.weather)) { const w = src.settings.weather, name = str(w.name, 20); if (name && Number.isFinite(w.lat) && Number.isFinite(w.lon) && inKorea(w.lat, w.lon)) st.settings.weather = { name, lat: w.lat, lon: w.lon, key: typeof w.key === 'string' && WX_KEY_RE.test(w.key) ? w.key : '' }; }
   if (isObj(src.settings) && isObj(src.settings.punch)) for (const f of ['in', 'out']) if (isTime(src.settings.punch[f])) st.settings.punch[f] = src.settings.punch[f];   // 비어 있으면 누른 시각
   if (isObj(src.settings) && isObj(src.settings.contractAlert)) { const a = src.settings.contractAlert; if (Array.isArray(a.days)) st.settings.contractAlert.days = CONTRACT_DAYS.filter((n) => a.days.includes(n)); if (isTime(a.time)) st.settings.contractAlert.time = a.time; }
   if (isObj(src.settings)) { st.settings.centerName = str(src.settings.centerName, 40) || '물류센터'; st.settings.lastBackupAt = stamp(src.settings.lastBackupAt); if (src.settings.adminId === 'none' || st.people.some((p) => p.id === src.settings.adminId)) st.settings.adminId = src.settings.adminId; const f = src.settings.flowRatio; if (isObj(f) && validRatio(f.shuttle) && validRatio(f.car)) st.settings.flowRatio = { shuttle: f.shuttle, car: f.car }; const k = src.settings.streak; if (isObj(k) && STREAK_CHOICES.includes(k.max)) st.settings.streak = { max: k.max, fixed: k.fixed === true }; }
@@ -1535,7 +1542,7 @@ function viewDashboard() {
   const bars = (f, extra) => s.infos.map((i) => ({ date: i.date, value: i.exists ? f(i) : null, extra: extra && i.exists ? extra(i) : '' }));
   const assignedTotal = s.assigned, ps = personStats(state, ui.month).filter((r) => r.month > 0).sort((a, b) => b.month - a.month || a.name.localeCompare(b.name, 'ko')), pmax = ps.length ? ps[0].month : 1;
   const typeRows = [...TYPES, ...(s.counts.none ? [{ ...NONE_TYPE, label: '구분 미기록' }] : [])];
-  return html`${attendStrip()}<div class="dash-grid">
+  return html`${helloView()}${attendStrip()}<div class="dash-grid">
 <section class="panel"><div class="panel-head"><h2>${tm ? '내일' : '오늘'}의 근무 <small>${dayLabel(k)}</small></h2>${seg('dash-day', [['0', '오늘'], ['1', '내일']], tm ? '1' : '0', '근무일 선택')}</div>${t.exists && hasAtt(state.days[k]) && html`<p class="att-note">${attTag(state.days[k])}</p>`}
 <dl class="mini"><div><dt>총물량</dt><dd>${fmt(t.volume)}</dd></div><div><dt>슈트물량</dt><dd>${fmt(t.chute)}</dd></div><div><dt>필요</dt><dd>${fmt(t.need)}</dd></div><div><dt>배정</dt><dd>${t.exists ? t.assigned : '—'}</dd></div><div class="${t.shortage ? 'bad' : ''}"><dt>부족</dt><dd>${t.exists ? t.shortage : '—'}</dd></div></dl>
 ${t.exists ? html`${rosterGroups(state.days[k].roster)}${partLine(state.days[k].roster)}` : html`<p class="muted pad">${tm ? '내일' : '오늘'} 일정이 아직 없습니다.</p>`}
@@ -3825,6 +3832,160 @@ on('applock-bio', async (el) => {
 });
 
 /* ============================================================
+ * 대시보드 맨 위 인사말: 관리자 이름 + 매일 바뀌는 응원 문구(공휴일·기념일 우선) + 날씨
+ * - 날씨는 기상청 단기예보(공공데이터포털 인증키가 있을 때), 없으면 노르웨이 기상청(MET Norway)
+ * - 보내는 것은 고른 지역의 위도·경도뿐이다. 받은 예보는 기기마다 따로 저장한다
+ * ============================================================ */
+const CHEERS = [
+  ['💪', '오늘도 힘내보아요!'], ['☀️', '오늘 하루도 반짝반짝 빛나실 거예요!'], ['🍀', '오늘은 좋은 일만 가득할 거예요!'], ['🔥', '오늘도 불태워 볼까요? 너무 활활은 말고요!'], ['☕', '커피 한 잔 하고 시작해요!'],
+  ['🚚', '물량이 많아도 우린 해내죠!'], ['🐢', '천천히 가도 괜찮아요. 안전이 1등!'], ['🌟', '덕분에 현장이 잘 돌아가고 있어요!'], ['🍚', '밥은 꼭 챙겨 드세요. 밥심이 최고예요!'], ['🎯', '하나씩 하다 보면 어느새 끝나 있을 거예요!'],
+  ['🧃', '물 한 잔 마시고 기지개 쭉 켜볼까요?'], ['🐻', '곰 같은 힘이 솟아나는 하루 되세요!'], ['🎶', '좋아하는 노래 한 곡 듣고 시작해요!'], ['🤝', '혼자 다 하지 말고 같이 나눠요!'], ['😎', '오늘 좀 멋지신데요?'],
+  ['🥇', '오늘의 주인공은 바로 나!'], ['🌈', '힘든 일은 금방 지나갈 거예요!'], ['🍗', '오늘 저녁은 맛있는 거 어때요?'], ['🚀', '슝! 퇴근까지 순식간에 갈 거예요!'], ['🧤', '장갑 끼고 허리 펴고, 안전하게 가요!'],
+  ['😆', '웃으면 일이 두 배 빨리 끝난대요. 아마도요!'], ['🌻', '오늘도 활짝 웃는 하루 되세요!'], ['🐝', '부지런한 꿀벌처럼! 쉬는 시간엔 확실히 쉬고요!'], ['📦', '박스는 가볍게, 마음은 더 가볍게!'], ['💙', '오늘도 고생 많으실 거예요. 늘 고마워요!'],
+  ['⚡', '오늘 컨디션 100% 충전 완료!'], ['🍫', '당 떨어지면 초콜릿 한 조각!'], ['🏃', '뛰지 말고 걸어요. 안전하게 완주!'], ['🎁', '오늘은 선물 같은 하루가 될 거예요!'], ['👏', '여기까지 온 것만으로도 박수!'], ['🦸', '현장의 히어로 등장!'],
+];
+const DAY_CHEERS = { 1: [['🌱', '월요일이에요. 살살 시동 걸어 봐요!'], ['🙌', '새로운 한 주 시작! 이번 주도 잘 부탁드려요!']], 5: [['🎉', '금요일이다! 조금만 더 힘내요!'], ['🍻', '불금이 기다리고 있어요!']], 6: [['🌤️', '토요일에도 든든하게 지켜 주셔서 고마워요!']], 0: [['🛋️', '일요일이에요. 쉴 땐 푹 쉬어요!']] };
+const HOLIDAY_CHEERS = {
+  신정: ['🎍', '새해 복 많이 받으세요! 올해도 잘 부탁드려요!'], '설날 연휴': ['🧧', '즐거운 설 연휴 보내세요! 떡국 드셨나요?'], 설날: ['🧧', '새해 복 많이 받으세요! 세뱃돈은 두둑하신가요?'], 삼일절: ['🇰🇷', '대한독립 만세! 뜻깊은 삼일절이에요.'],
+  노동절: ['🛠️', '오늘은 우리의 날! 늘 고생 많으세요!'], 어린이날: ['👦🎈', '어린이날이에요! 오늘만큼은 마음껏 신나게 놀아요!'], 부처님오신날: ['🪷', '부처님오신날이에요. 마음까지 환해지는 하루 되세요!'], 현충일: ['🇰🇷', '오늘은 현충일이에요. 고마운 마음으로 함께 기억해요.'],
+  제헌절: ['📜', '제헌절이에요. 뜻깊은 하루 보내세요!'], 광복절: ['🇰🇷', '빛을 되찾은 날, 광복절이에요!'], '추석 연휴': ['🌕', '풍성한 추석 연휴 보내세요! 송편은 드셨나요?'], 추석: ['🌕', '더도 말고 덜도 말고 한가위만 같아라! 소원도 빌어요!'], 개천절: ['🐻', '하늘이 열린 날, 개천절이에요!'],
+  한글날: ['✍️', '한글날이에요! 오늘은 고운 우리말로 한마디 어때요?'], 성탄절: ['🎄🎅', '메리 크리스마스! 산타가 다녀갔나요?'], 대체공휴일: ['🥳', '대체공휴일! 보너스 같은 하루예요!'], 임시공휴일: ['🥳', '임시공휴일! 선물 같은 하루예요!'],
+};
+const FUN_DAYS = { '0214': ['🍫', '발렌타인데이예요! 초콜릿 받으셨나요?'], '0314': ['🍬', '화이트데이예요! 달콤한 하루 보내세요!'], '0401': ['🤡', '오늘 월급이 두 배! …만우절이에요!'], '0508': ['🌹', '어버이날이에요! 부모님께 전화 한 통 어때요?'], '0515': ['🎓', '스승의 날이에요! 고마운 분께 안부 전해 봐요!'], '1031': ['🎃', '해피 할로윈! 유령보다 무서운 건 물량!'], '1111': ['🥢', '빼빼로데이예요! 하나 드실래요?'], '1224': ['🎅', '크리스마스 이브예요! 산타 할아버지 출근 준비 중!'], '1231': ['🎆', '올해 마지막 날! 한 해 동안 정말 고생 많으셨어요!'] };
+const dayNo = (d) => Math.round(Date.parse(d + 'T00:00:00Z') / 86400000);
+/** 날짜마다 정해지는 차례. 같은 날은 어느 기기에서나 같고, 목록을 다 돌기 전에는 되풀이되지 않는다 */
+const pickOf = (list, d, step = 1) => list[(((dayNo(d) * step) % list.length) + list.length) % list.length];
+function cheerOf(d, off = false) {
+  const h = holiday(d);
+  if (h) { const n = h.split('·').find((x) => HOLIDAY_CHEERS[x]); return n ? HOLIDAY_CHEERS[n] : /선거/.test(h) ? ['🗳️', `오늘은 ${h}일이에요. 소중한 한 표, 투표하셨나요?`.replace('선거일이', '선거 날이')] : ['🎈', `오늘은 ${h}이에요! 즐거운 하루 보내세요!`]; }
+  const f = FUN_DAYS[d.slice(5).replace('-', '')]; if (f) return f;
+  if (off) return pickOf([['🛌', '오늘은 쉬는 날! 푹 쉬고 충전하세요!'], ['🏖️', '오늘은 휴무예요. 일 생각은 잠깐 꺼두기!'], ['🍿', '쉬는 날이에요! 뒹굴뒹굴 어때요?']], d);
+  const w = DAY_CHEERS[dow(d)]; if (w && Math.floor(dayNo(d) / 7) % 2 === 0) return pickOf(w, addDays(d, Math.floor(dayNo(d) / 14)));
+  return pickOf(CHEERS, d, 12);
+}
+
+/* ---------- 날씨 ---------- */
+const PLACES = [['서울·인천', [['서울', 37.57, 126.98], ['인천', 37.46, 126.71], ['인천공항', 37.46, 126.44]]],
+  ['경기', [['수원', 37.26, 127.03], ['고양', 37.66, 126.83], ['파주', 37.76, 126.78], ['김포', 37.62, 126.72], ['부천', 37.5, 126.77], ['시흥', 37.38, 126.8], ['안산', 37.32, 126.83], ['안양', 37.39, 126.95], ['군포', 37.36, 126.94], ['성남', 37.42, 127.13], ['하남', 37.54, 127.21], ['남양주', 37.64, 127.22], ['의정부', 37.74, 127.03], ['양주', 37.79, 127.05], ['포천', 37.89, 127.2], ['광주(경기)', 37.43, 127.26], ['용인', 37.24, 127.18], ['이천', 37.27, 127.43], ['여주', 37.3, 127.64], ['화성', 37.2, 126.83], ['동탄', 37.2, 127.07], ['오산', 37.15, 127.08], ['평택', 36.99, 127.11], ['안성', 37.01, 127.28]]],
+  ['강원', [['춘천', 37.88, 127.73], ['원주', 37.34, 127.92], ['강릉', 37.75, 128.88]]],
+  ['충청·대전·세종', [['대전', 36.35, 127.38], ['세종', 36.48, 127.29], ['청주', 36.64, 127.49], ['충주', 36.99, 127.93], ['진천', 36.86, 127.44], ['음성', 36.94, 127.69], ['천안', 36.82, 127.11], ['아산', 36.79, 127.0], ['옥천', 36.31, 127.57]]],
+  ['전라·광주', [['광주', 35.16, 126.85], ['전주', 35.82, 127.15], ['군산', 35.97, 126.74], ['익산', 35.95, 126.96], ['목포', 34.81, 126.39], ['여수', 34.76, 127.66], ['순천', 34.95, 127.49]]],
+  ['경상·부산·대구·울산', [['부산', 35.18, 129.08], ['대구', 35.87, 128.6], ['울산', 35.54, 129.31], ['김해', 35.23, 128.89], ['양산', 35.34, 129.04], ['창원', 35.23, 128.68], ['진주', 35.18, 128.11], ['칠곡', 35.99, 128.4], ['구미', 36.12, 128.34], ['경산', 35.83, 128.74], ['포항', 36.02, 129.34], ['경주', 35.86, 129.22]]],
+  ['제주', [['제주', 33.5, 126.53], ['서귀포', 33.25, 126.56]]]];
+const placeOf = (name) => PLACES.flatMap(([, l]) => l).find(([n]) => n === name);
+const WX_KEY = BASE_KEY + ':weather', wxUi = { busy: false, failAt: 0 };
+const wxOn = () => !INITIAL && !demoMode && Boolean(state.settings.weather.name);
+const kstNow = () => new Date(Date.now() + 9 * 3600000).toISOString();
+/** 기상청 격자(5km) 좌표. 기상청 단기예보 활용가이드의 람베르트 정각원추도법 */
+function kmaGrid(lat, lon) {
+  const R = Math.PI / 180, re = 6371.00877 / 5, s1 = 30 * R, s2 = 60 * R, tan = (x) => Math.tan(Math.PI / 4 + x / 2);
+  const sn = Math.log(Math.cos(s1) / Math.cos(s2)) / Math.log(tan(s2) / tan(s1)), sf = (tan(s1) ** sn * Math.cos(s1)) / sn, ro = (re * sf) / tan(38 * R) ** sn, ra = (re * sf) / tan(lat * R) ** sn, th = (lon - 126) * R * sn;
+  return [Math.floor(ra * Math.sin(th) + 43 + 0.5), Math.floor(ro - ra * Math.cos(th) + 136 + 0.5)];
+}
+/** 가장 최근 발표(02·05·08·…·23시, 발표 10분 뒤부터 제공) */
+function kmaBase(now = Date.now()) { const t = new Date(now + 9 * 3600000 - 130 * 60000), h = Math.floor(t.getUTCHours() / 3) * 3 + 2; return [t.toISOString().slice(0, 10).replace(/-/g, ''), String(h).padStart(2, '0') + '00']; }
+async function wxGet(url) {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 12000);
+  try { const r = await fetch(url, { signal: ac.signal, credentials: 'omit' }), text = await r.text(); let body = null; try { body = JSON.parse(text); } catch { /* 오류를 XML로 보낼 때가 있다 */ } return { ok: r.ok, text, body }; } finally { clearTimeout(timer); }
+}
+async function kmaFetch(w, [date, time], rows) {
+  const [nx, ny] = kmaGrid(w.lat, w.lon); let key = w.key; if (key.includes('%')) try { key = decodeURIComponent(key); } catch { /* 그대로 씀 */ }
+  const r = await wxGet(`https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${encodeURIComponent(key)}&dataType=JSON&numOfRows=${rows}&pageNo=1&base_date=${date}&base_time=${time}&nx=${nx}&ny=${ny}`);
+  const res = r.body && r.body.response; if (r.ok && res && res.header && res.header.resultCode === '00') return res.body.items.item;
+  throw new Error(/SERVICE.?KEY|REGISTERED|returnReasonCode"?[>:\s"]*(20|30|31|32)|Unauthorized|Forbidden/i.test(r.text) ? 'KEY' : 'KMA');
+}
+async function wxFromKma(w) {
+  const base = kmaBase(), map = {}, day = today, dayBase = kstNow().slice(11, 16) >= '02:10' ? [day.replace(/-/g, ''), '0200'] : [addDays(day, -1).replace(/-/g, ''), '2300'];
+  const same = base.join() === dayBase.join(), [items, first] = await Promise.all([kmaFetch(w, base, 800), same ? null : kmaFetch(w, dayBase, 400).catch(() => [])]), ext = {};
+  for (const i of items) { const k = `${i.fcstDate.slice(0, 4)}-${i.fcstDate.slice(4, 6)}-${i.fcstDate.slice(6)}T${i.fcstTime.slice(0, 2)}`, x = map[k] = map[k] || { t: k, temp: null, pop: null, wet: 0, sky: 1 }; if (i.category === 'TMP') x.temp = +i.fcstValue; if (i.category === 'POP') x.pop = +i.fcstValue; if (i.category === 'PTY') x.wet = +i.fcstValue; if (i.category === 'SKY') x.sky = +i.fcstValue; }
+  for (const i of first || items) if (i.fcstDate === day.replace(/-/g, '')) { if (i.category === 'TMN') ext.min = +i.fcstValue; if (i.category === 'TMX') ext.max = +i.fcstValue; }
+  return { src: 'kma', base: base.join(''), day, ...ext, hours: Object.values(map).filter((x) => x.temp !== null) };
+}
+async function wxFromMet(w) {
+  const r = await wxGet(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${w.lat.toFixed(2)}&lon=${w.lon.toFixed(2)}`); if (!r.ok || !r.body) throw new Error('MET');
+  const hours = [];
+  for (const x of r.body.properties.timeseries.slice(0, 70)) {
+    const n = x.data.next_1_hours; if (!n) continue; const c = n.summary.symbol_code, mm = n.details.precipitation_amount || 0;
+    hours.push({ t: new Date(Date.parse(x.time) + 9 * 3600000).toISOString().slice(0, 13), temp: x.data.instant.details.air_temperature, pop: null, wet: mm < 0.1 ? 0 : /snow/.test(c) ? 3 : /sleet/.test(c) ? 2 : /rain/.test(c) ? 1 : 0, sky: /clearsky|fair/.test(c) ? 1 : /partly/.test(c) ? 3 : 4 });
+  }
+  return { src: 'met', day: today, hours };
+}
+const wxPlaceId = () => { const w = state.settings.weather; return `${w.lat},${w.lon},${w.key ? 'k' : ''}`; };
+const wxSaved = () => { try { const c = JSON.parse(safeStorage.get(WX_KEY)); return c && c.id === wxPlaceId() && Array.isArray(c.hours) && Date.now() - c.at < 12 * 3600000 && c.at <= Date.now() + 60000 ? c : null; } catch { return null; } };
+const wxFresh = (c) => Boolean(c) && (c.src === 'kma' ? c.base === kmaBase().join('') && c.day === today : Date.now() - c.at < (c.keyBad ? 1 : 3) * 3600000);
+async function wxEnsure(force = false) {
+  if (!wxOn() || wxUi.busy || ui.page !== 'dashboard' || document.visibilityState !== 'visible' || (!force && (wxFresh(wxSaved()) || Date.now() - wxUi.failAt < 600000))) return;
+  const w = { ...state.settings.weather }, id = wxPlaceId(); wxUi.busy = true; drawWeather();
+  try {
+    let c = null, keyBad = false;
+    if (w.key) try { c = await wxFromKma(w); } catch (e) { keyBad = e.message === 'KEY'; }
+    if (!c) c = await wxFromMet(w); wxUi.failAt = 0; if (id === wxPlaceId()) writeStorage(WX_KEY, JSON.stringify({ ...c, id, at: Date.now(), keyBad, missed: Boolean(w.key) && c.src === 'met' }));
+  } catch { wxUi.failAt = Date.now(); } finally { wxUi.busy = false; drawWeather(); if (id !== wxPlaceId()) wxEnsure(true); }
+}
+setInterval(() => { if (!wxOn() || ui.page !== 'dashboard' || document.visibilityState !== 'visible') return; drawWeather(); wxEnsure(); }, 60000);
+
+const WET = { 1: ['☔', '비'], 2: ['🌨️', '비나 눈'], 3: ['☃️', '눈'], 4: ['☔', '소나기'] };
+const hourText = (h) => (h === 0 ? '밤 12시' : h < 6 ? `새벽 ${h}시` : h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : h < 18 ? `오후 ${h - 12}시` : `저녁 ${h - 12}시`);
+/** 지금부터 오늘 밤까지(오후 5시 이후에는 내일까지) 보고 한마디를 고른다 */
+function wxTalk(c) {
+  const now = kstNow().slice(0, 13), tm = addDays(today, 1), left = c.hours.filter((x) => x.t >= now && x.t.startsWith(today)), next = c.hours.filter((x) => x.t.startsWith(tm)), cur = left[0] || next[0] || null;
+  let list = left.filter((x) => x.wet), when = ''; if (!list.length && +now.slice(11) >= 17) { list = next.filter((x) => x.wet); when = '내일 '; }
+  const temps = left.map((x) => x.temp), max = c.day === today && c.max != null ? c.max : Math.max(...temps), min = c.day === today && c.min != null ? c.min : Math.min(...temps);
+  let icon = cur ? (cur.wet ? WET[cur.wet][0] : cur.sky === 1 ? (+now.slice(11) >= 6 && +now.slice(11) < 18 ? '☀️' : '🌙') : cur.sky === 3 ? '⛅' : '☁️') : '⛅', head = '', say = '';
+  if (list.length) {
+    const kinds = new Set(list.map((x) => x.wet)), snow = kinds.has(3), rain = kinds.has(1) || kinds.has(4), kind = snow && !rain && !kinds.has(2) ? 3 : !snow && !kinds.has(2) ? list[0].wet : 2;
+    icon = WET[kind][0]; head = `${when}${list[0].t === now ? '지금부터' : hourText(+list[0].t.slice(11)) + '쯤'} ${WET[kind][1]} 예보가 있어요.`;
+    say = pickOf(kind === 3 ? ['미끄러우니 안전운전하세요!', '눈싸움 한판 해볼까요? 길은 조심조심!', '눈사람 만들 준비 되셨나요? 운전은 천천히!'] : kind === 2 ? ['우산 챙기고 안전운전하세요!', '길이 미끄러울 수 있어요. 조심조심!'] : ['우산 챙기세요!', '우산 잊지 마세요! 빗길 안전운전!', '우산 챙기셨나요? 바닥 미끄럼도 조심해요!'], today);
+  } else if (temps.length) say = max >= 33 ? '푹푹 찌는 날이에요. 물 자주 마시고 그늘에서 쉬어요!' : min <= -10 ? '꽁꽁 추운 날이에요. 핫팩이랑 장갑 챙기세요!' : max <= 3 ? '추워요! 따뜻하게 껴입고 나오세요!' : max - min >= 12 ? '일교차가 커요. 겉옷 하나 챙기세요!' : cur && cur.sky === 1 ? '맑은 날이에요. 기분 좋게 시작해요!' : '비나 눈 소식은 없어요!';
+  return { icon, head, say, cur, range: c.day === today && c.min != null && c.max != null, min, max, pop: left.some((x) => x.pop != null) ? Math.max(...left.map((x) => x.pop || 0)) : null };
+}
+const wxSetButton = (label) => html`<button type="button" class="link" data-act="wx-open" data-key="wx-open">${label}</button>`;
+function weatherView() {
+  if (INITIAL || demoMode) return ''; const w = state.settings.weather;
+  if (!w.name) return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">🌦️</span><p>오늘 날씨도 여기에서 볼 수 있어요.</p>${wxSetButton('지역 고르기')}</div>`;
+  const c = wxSaved(), t = c && wxTalk(c);
+  if (!t || !t.cur) return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">🌦️</span><p>${wxUi.busy || !wxUi.failAt ? `${w.name} 날씨를 불러오는 중이에요…` : '날씨를 불러오지 못했어요.'}</p>${wxUi.failAt > 0 && !wxUi.busy && html`<button type="button" class="link" data-act="wx-retry" data-key="wx-retry">다시 받기</button>`}${wxSetButton('설정')}</div>`;
+  return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">${t.icon}</span><div class="wx-say"><p>${t.head && html`<b>${t.head}</b> `}${t.say}</p><small>${w.name} <b>${Math.round(t.cur.temp)}°</b>${t.range && html`<span> · 최저 ${Math.round(t.min)}° / 최고 ${Math.round(t.max)}°</span>`}${t.pop != null && html` <span>· 비·눈 확률 ${t.pop}%</span>`}</small><small class="wx-src">${c.src === 'kma' ? `기상청 ${c.base.slice(8, 10)}시 발표` : c.keyBad ? '기상청 인증키 확인 필요 · 자료: MET Norway' : c.missed ? '기상청 연결 안 됨 · 자료: MET Norway' : '자료: MET Norway'}</small></div>${wxSetButton('설정')}</div>`;
+}
+function drawWeather() { if ($('hello-wx')) fill('hello-wx', weatherView()); }
+function helloView() {
+  const p = state.settings.adminId && personOf(state, state.settings.adminId), on = p && p.active ? p : null, [emoji, text] = cheerOf(today, Boolean(on && offKind(on, today) && !(state.days[today] && state.days[today].roster.some((e) => e.id === on.id))));
+  queueMicrotask(wxEnsure);
+  return html`<section class="panel hello" id="hello"><div class="hello-top"><span class="hello-em" aria-hidden="true">${emoji}</span><div><h2>안녕하세요${on ? `, ${on.name}님` : ''}!</h2><p>${text}</p></div></div><div id="hello-wx">${weatherView()}</div></section>`;
+}
+on('wx-retry', () => { wxUi.failAt = 0; wxEnsure(true); });
+
+/* ---------- 날씨 설정 ---------- */
+let wxSet = null;
+const wxDraft = () => ({ name: wxSet.name, lat: wxSet.lat, lon: wxSet.lon, key: wxSet.key }), wxChanged = () => JSON.stringify(wxDraft()) !== JSON.stringify(state.settings.weather) || Boolean(($('wx-key') || {}).value);
+on('wx-open', () => {
+  wxSet = { ...state.settings.weather, wait: false };
+  openModal({ id: 'wx', title: '날씨 설정', body: '', foot: html`<span class="grow"></span><button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn primary" data-act="wx-save" data-key="wx-save">저장</button>`, onClose: () => { wxSet = null; },
+    beforeClose: async () => !wxChanged() || Boolean(await ask('저장하지 않은 변경이 있어요', '바꾼 내용을 버리고 닫을까요?', [{ label: '버리고 닫기', value: true, kind: 'danger' }])) });
+  drawWxSet();
+});
+function drawWxSet(msg = '') {
+  const typed = ($('wx-key') || {}).value || '', known = placeOf(wxSet.name);
+  fill('wx-body', html`<div class="fields wx-form"><label>날씨 볼 지역<select id="wx-place" data-change="wx-place"><option value="">고르지 않음 (날씨 끄기)</option>${wxSet.name && !known && html`<option value="${wxSet.name}" ${new Safe('selected')}>${wxSet.name}</option>`}${PLACES.map(([g, l]) => html`<optgroup label="${g}">${l.map(([n]) => html`<option value="${n}" ${n === wxSet.name ? new Safe('selected') : ''}>${n}</option>`)}</optgroup>`)}</select></label></div>
+<button type="button" class="btn" data-act="wx-here" data-key="wx-here" ${wxSet.wait ? new Safe('disabled') : ''}>${wxSet.wait ? '위치 찾는 중…' : '내가 있는 곳으로 정하기'}</button>
+<section class="wx-key"><b>기상청 인증키</b>${wxSet.key ? html`<div class="row"><span class="tag ok">등록됨</span><button type="button" class="link" data-act="wx-key-del" data-key="wx-key-del">지우기</button></div><p class="muted">기상청 예보를 직접 받아 옵니다.</p>` : html`<input id="wx-key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="공공데이터포털에서 받은 키 붙여넣기" aria-label="기상청 인증키" value="${typed}"><p class="muted">키를 넣으면 우리나라 기상청 예보로 바뀝니다. 비워 두면 MET Norway(노르웨이 기상청)의 예보를 보여 줍니다. 키는 내 기기와 연동 계정에만 저장되고 백업·공유 파일에는 들어가지 않습니다.</p>`}</section><p class="field-msg" id="wx-msg" role="alert">${msg}</p>`);
+}
+onInput('wx-place', (el) => { const x = placeOf(el.value); Object.assign(wxSet, x ? { name: x[0], lat: x[1], lon: x[2] } : el.value ? {} : { name: '', lat: 0, lon: 0 }); $('wx-msg').textContent = ''; });
+on('wx-key-del', () => { wxSet.key = ''; drawWxSet(); });
+on('wx-here', () => {
+  if (!navigator.geolocation) { drawWxSet('이 기기에서는 위치를 쓸 수 없습니다. 지역을 직접 골라 주세요.'); return; }
+  const me = wxSet; me.wait = true; drawWxSet();
+  navigator.geolocation.getCurrentPosition(({ coords: c }) => { if (wxSet !== me) return; me.wait = false; const lat = +c.latitude.toFixed(2), lon = +c.longitude.toFixed(2); if (!inKorea(lat, lon)) { drawWxSet('우리나라 안에서만 쓸 수 있습니다. 지역을 직접 골라 주세요.'); return; } Object.assign(me, { name: '내 위치', lat, lon }); drawWxSet(); },
+    () => { if (wxSet !== me) return; me.wait = false; drawWxSet('위치를 알 수 없습니다. 위치 권한을 허용하거나 지역을 직접 골라 주세요.'); }, { timeout: 15000, maximumAge: 600000 });
+});
+on('wx-save', () => {
+  const typed = $('wx-key') ? $('wx-key').value.replace(/\s/g, '') : ''; if (typed && !WX_KEY_RE.test(typed)) { $('wx-msg').textContent = '인증키가 끝까지 복사되지 않은 것 같습니다. 다시 복사해 붙여넣어 주세요.'; return; }
+  if (typed) wxSet.key = typed; const v = wxDraft(); if (v.key && !v.name) { $('wx-msg').textContent = '날씨 볼 지역을 골라 주세요.'; return; }
+  if (JSON.stringify(v) !== JSON.stringify(state.settings.weather) && !commit('날씨 설정', (st) => { st.settings.weather = v; })) return;
+  closeModal('wx', true); wxUi.failAt = 0; render(); toast(v.name ? `${v.name} 날씨를 보여 드립니다` : '날씨를 껐습니다', 'ok');
+});
+
+/* ============================================================
  * 화면 가이드 (말풍선). 화면·창마다 [대상, 제목, 설명] 목록을 순서대로 보여 준다.
  * 대상이 지금 화면에 없으면 그 단계는 건너뛴다. 대상 후보가 여럿이면 || 로 구분하고 앞의 것을 먼저 쓴다.
  * ============================================================ */
@@ -3833,6 +3994,7 @@ const GUIDES = {
     ['.welcome [data-act="bulk-open"]', '먼저 직원부터 등록하세요', '엑셀에서 이름과 구분을 복사해 한 번에 붙여넣을 수 있습니다.'],
     ['.welcome [data-act="restore-pick"]', '쓰던 데이터가 있다면', '기존 프로그램에서 받은 백업 파일을 여기서 불러오세요.'],
     ['.welcome [data-act="demo-enter"]', '구경부터 하고 싶다면', '가짜 직원으로 채운 예시를 볼 수 있습니다. 실제 데이터에는 영향이 없습니다.'],
+    ['#hello', '오늘의 인사와 날씨', '매일 다른 문구가 나오고 공휴일에는 그날에 맞게 바뀝니다. 날씨 볼 지역은 여기에서 고릅니다.'],
     ['#att-strip', '오늘 출결', '내 출결과 오늘 전체 출결을 맨 위에서 봅니다. 출근 체크도 여기서 바로 할 수 있습니다.'],
     ['.dash-grid .panel', '오늘과 내일의 근무', '누가 나오는지 여기서 바로 봅니다. 오늘·내일 버튼으로 바꿔 볼 수 있습니다.'],
     ['[data-key="today-open"]', '명단 바꾸기', '갑자기 못 나오는 사람이 있으면 여기서 대타를 찾으세요.'],
@@ -4396,9 +4558,11 @@ ${old.length > 0 && html`<h3 class="sub">이 브라우저에 남아 있는 기�
 <section class="panel"><div class="panel-head"><h2>데이터 보관 안내</h2></div><ul class="notes">${syncOn() ? html`<li>이 기기와 <b>연동 계정</b>에 함께 저장됩니다. 연동은 백업이 아니므로 백업 파일도 따로 받아 두세요.</li>` : html`<li>데이터는 <b>이 브라우저에만</b> 저장됩니다. 다른 PC·휴대폰과 자동으로 동기화되지 않습니다.</li><li>다른 기기에서 쓰려면 백업 파일을 옮겨 복원하세요.</li>`}<li>방문 기록·사이트 데이터를 지우거나 시크릿 창을 쓰면 데이터가 사라질 수 있습니다. 주기적으로 백업하세요.</li><li>이 HTML 파일의 위치나 이름을 바꾸면 브라우저에 따라 빈 화면으로 시작할 수 있습니다. 그때도 백업 파일로 복원하면 됩니다.</li></ul>
 <div class="row end">${!demoMode && html`<button type="button" class="btn" data-act="demo-enter">예시 데이터 체험</button>`}<button type="button" class="btn danger-text" data-act="wipe">${demoMode ? '예시 데이터 다시 만들기' : '전체 데이터 초기화'}</button></div></section></div>`;
 }
+/** 날씨 인증키는 파일로 내보내지 않는다 */
+const noWeatherKey = (b) => { b.data.settings.weather.key = ''; return b; };
 on('backup-now', (el) => {
   const personal = el.dataset.personal === '1' || ($('bk-personal') ? $('bk-personal').checked : true), now = new Date().toISOString();
-  download(`근무표백업${demoMode ? '-예시' : ''}-${today}${personal ? '-개인정보포함' : ''}.json`, JSON.stringify(makeBackup(state, personal, now), null, 1), 'application/json');
+  download(`근무표백업${demoMode ? '-예시' : ''}-${today}${personal ? '-개인정보포함' : ''}.json`, JSON.stringify(noWeatherKey(makeBackup(state, personal, now)), null, 1), 'application/json');
   commit('백업 시각 기록', (st) => { st.settings.lastBackupAt = now; }, { undo: false }); toast('백업 파일을 저장했습니다', 'ok');
 });
 on('restore-pick', () => { const f = $('file'); f.value = ''; f.click(); });
@@ -4414,7 +4578,7 @@ async function restoreText(text, name) {
   }
   if (blocked) { writeStorage(BASE_KEY + ':damaged:' + new Date().toISOString(), blocked.raw); blocked = null; }
   resetDrafts();
-  const ok = commit('백업 복원', () => { const rev = state.rev; state = s; state.rev = rev; });
+  const ok = commit('백업 복원', () => { const rev = state.rev, w = state.settings.weather; if (!s.settings.weather.name) s.settings.weather = { ...w }; else if (!s.settings.weather.key) s.settings.weather.key = w.key; state = s; state.rev = rev; });
   bootNotice = null; go('dashboard'); if (ok) toast('복원했습니다', 'ok');
   return true;
 }
@@ -4491,8 +4655,8 @@ on('share-view', () => {
 on('share-app', async () => {
   const personal = $('sh-personal').checked;
   if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근, 출퇴근 시각, 월급까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·계약일과 경고, 지각·결근, 출퇴근 시각과 잔업, 월급 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
-  const data = clone(state); data.trash = [];
-  if (!personal) { stripPersonal(data); stripPay(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); delete d.shift; d.roster.forEach((e) => { for (const f of ['ex', 'att', 'in', 'out', 'ot']) delete e[f]; }); } }
+  const data = clone(state); data.trash = []; data.settings.weather = { name: '', lat: 0, lon: 0, key: '' };
+  if (!personal) { stripPersonal(data); stripPay(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); delete d.shift; d.roster.forEach((e) => { for (const f of ['ex', 'att', 'in', 'out', 'ot', 'wait']) delete e[f]; }); } }
   const payload = JSON.stringify({ uid: newId('s'), data }).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   download(`물류센터_통합근무관리_${today}${personal ? '_개인정보포함' : ''}.html`, appSource(payload), 'text/html;charset=utf-8'); toast('프로그램 파일을 저장했습니다', 'ok');
 });
