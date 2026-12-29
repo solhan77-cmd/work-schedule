@@ -17,8 +17,8 @@
 <style id="app-style">
 :root,.print-stage{--ot:#5a35b8;--ot-s:#f3eefe;--ink:#18212f;--ink2:#56627a;--ink3:#7a8599;--line:#e3e8ef;--line2:#cfd7e2;--soft:#f6f8fb;--blue:#1f5fd0;--blue-d:#184ca8;--blue-s:#edf3fd;--bad:#c62f2f;--bad-s:#fdf0ef;--ok:#17784a;--ok-s:#ebf7f0;--warn:#a85b00;--warn-s:#fff5e6;--c-fixed:#1f5fd0;--c-shuttle:#0f9d8a;--c-car:#d98200;--c-avail:#8a4fd0;--c-none:#8b95a6;--r:6px;color-scheme:light;--bg:#fff;--ot-f:#5a35b8;--on2:#dbe7ff;--blue-f:#1f5fd0;--blue-fd:#184ca8;--bad-f:#c62f2f;--bad-fd:#a92424;--ph:#a3adbd;--t1:#f0f3f7;--t2:#fafbfd;--t3:#eef1f6;--t4:#dfe4ec;--t5:#c3cddc;--t6:#f8fafe;--t7:#c3ccd9;--t8:#dfe5ee;--t9:#e9edf3;--bad-t:#fffafa;--warn-t:#fffdf8;--sun:#c4544f;--sat:#3c6fc4;--ok-l:#2f9e68;--warn-l:#e39a1c;--hov:rgba(31,95,208,.09);--dim:rgba(20,30,48,.42);--sh:rgba(18,30,52,.2)}
 /* 어두운 테마: 인쇄에는 적용하지 않는다. 글자색(--blue)과 흰 글자가 얹히는 채움색(--blue-f)을 나눠 둔다 */
-@media screen{:root[data-theme=dark]{--bg:#151a22;--ot-f:#7350cf;--on2:#eaf1ff;--ink:#e6eaf1;--ink2:#b0bacb;--ink3:#8f9bb0;--line:#2a323f;--line2:#3c4757;--soft:#1d242e;--blue:#82b1ff;--blue-d:#a9c8ff;--blue-s:#1c2c47;--blue-f:#2c66d3;--blue-fd:#3a76e6;--bad:#ff8f8a;--bad-s:#3a2022;--bad-f:#c23b3b;--bad-fd:#d64a4a;--ok:#62cf98;--ok-s:#17342a;--warn:#f0b357;--warn-s:#372a16;--ot:#bfa3f7;--ot-s:#2c2442;--c-fixed:#5b93f5;--c-shuttle:#2fc0ab;--c-car:#eda233;--c-avail:#ad7cf0;--c-none:#8b95a6;--ph:#76829a;--t1:#262e3a;--t2:#1b222c;--t3:#29323f;--t4:#333d4c;--t5:#55627a;--t6:#1b2431;--t7:#77839a;--t8:#36404f;--t9:#29313d;--bad-t:#211b22;--warn-t:#211f1f;--sun:#f0908b;--sat:#86aef2;--ok-l:#3bb27a;--warn-l:#dc9a2a;--hov:rgba(130,177,255,.12);--dim:rgba(3,6,11,.66);--sh:rgba(0,0,0,.5);color-scheme:dark}
-[data-theme=dark] :is(.modal,#guide-bubble){--bg:#1b212b;--soft:#232b37;--t2:#222a35}[data-theme=dark] :is(.modal,.toast){border:1px solid var(--line2)}}
+@media screen{:root[data-theme=dark]{--btn-h:#36363c;--btn:#29292e;--card:#161618;--bg:#000;--ot-f:#7350cf;--on2:#fff;--ink:#f5f5f7;--ink2:#b9b9c0;--ink3:#9a9aa3;--line:#2a2a2f;--line2:#3d3d44;--soft:#212125;--blue:#5eabff;--blue-d:#93c6ff;--blue-s:#0f2a47;--blue-f:#0a66d6;--blue-fd:#2b84f0;--bad:#ff8f8a;--bad-s:#3b1d1f;--bad-f:#c23b3b;--bad-fd:#d64a4a;--ok:#62cf98;--ok-s:#12301f;--warn:#f0b357;--warn-s:#33260f;--ot:#bfa3f7;--ot-s:#2c2442;--c-fixed:#4c97f7;--c-shuttle:#2fc0ab;--c-car:#eda233;--c-avail:#ad7cf0;--c-none:#8b95a6;--ph:#85858f;--t1:#2a2a2f;--t2:#1d1d21;--t3:#2e2e34;--t4:#3a3a41;--t5:#5c5c66;--t6:#202024;--t7:#7c7c87;--t8:#3a3a41;--t9:#2e2e34;--bad-t:#24171a;--warn-t:#231e16;--sun:#f0908b;--sat:#86aef2;--ok-l:#3bb27a;--warn-l:#dc9a2a;--hov:rgba(94,171,255,.13);--dim:rgba(0,0,0,.7);--sh:rgba(0,0,0,.6);color-scheme:dark}
+}
 .theme-pick{display:grid;gap:5px;margin-bottom:12px}.theme-pick>span{font-size:12px;color:var(--ink3)}.theme-pick .seg{display:flex}.theme-pick .seg button{flex:1;padding-left:4px;padding-right:4px}
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -233,6 +233,16 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 @media(min-width:641px) and (max-width:1240px){#people-table :is(th,td):nth-child(4),#people-table :is(th,td):nth-child(5){display:none}}
 @media(max-width:640px){#people-table td[data-l="구분"],#people-table td[data-l="계약 만료"]{grid-column:1/-1}#people-table td[data-l="계약 만료"]{order:1}#people-table td.ops{order:2}}
 @media(min-width:961px) and (max-width:1060px){#people-table :is(th,td):nth-child(8){display:none}}
+/* 어두운 테마의 모양: 새까만 바탕 위에 카드를 띄우고, 테두리 대신 채움으로 나눈다. :where 로 두어 파란·빨간 버튼 등 원래 규칙이 이긴다 */
+@media screen{:where([data-theme=dark]) :is(.panel,.cal,.kpis,.cal-sum){--bg:var(--card);background:var(--card);border-color:transparent;border-radius:14px}
+[data-theme=dark] .modal{--bg:#1c1c1f;--card:#242428;--btn:#323238;--btn-h:#404047;--soft:#29292e;--line:#323238;--ink3:#a8a8b1;border-radius:16px}
+[data-theme=dark] #guide-bubble{--bg:#2a2a2f;--btn:#3d3d44;--btn-h:#4a4a52}[data-theme=dark] #guide-spot{box-shadow:0 0 0 9999px rgba(0,0,0,.72)}:where([data-theme=dark]) .hint{border-radius:12px}[data-theme=dark] .toast{border:1px solid var(--line2)}
+:where([data-theme=dark]) :is(.btn,.chip){background:var(--btn);border-color:transparent}:where([data-theme=dark]) .btn{border-radius:10px}
+:where([data-theme=dark]) :is(input:not([type=checkbox],[type=radio]),select,textarea){background-color:var(--btn);border-color:transparent;border-radius:10px}
+:where([data-theme=dark]) .btn:hover:not(:disabled,.primary,.danger,.on,.ot){background:var(--btn-h)}
+[data-theme=dark] :is(.seg,.stepper){border-color:transparent;border-radius:10px;background:var(--btn)}[data-theme=dark] .seg button:not(.on){background:none}[data-theme=dark] .chip.add{background:none;border-color:var(--line2)}}
+@media screen and (min-width:641px){:where([data-theme=dark]) .table-wrap{--bg:var(--card);background:var(--card);border-color:transparent;border-radius:14px}}
+@media screen and (max-width:640px){[data-theme=dark] :is(table.cards tr,table.grid tr:not(.row-msg)){--bg:var(--card);background:var(--card);border-color:transparent;border-radius:14px;margin-bottom:10px}[data-theme=dark] .modal{border-radius:18px 18px 0 0}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -244,7 +254,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 17:18";
+const BUILD = "12월 29일 17:50";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -1320,7 +1330,7 @@ let theme = (() => { const v = safeStorage.get(THEME_KEY); return THEMES.some(([
 function applyTheme() {
   const dark = theme === 'dark' || (theme === 'auto' && darkMedia.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#151a22' : '#FFFFFF';
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? '#000000' : '#FFFFFF';
 }
 applyTheme();
 darkMedia.addEventListener('change', applyTheme);
