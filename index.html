@@ -243,6 +243,17 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 [data-theme=dark] :is(.seg,.stepper){border-color:transparent;border-radius:10px;background:var(--btn)}[data-theme=dark] .seg button:not(.on){background:none}[data-theme=dark] .chip.add{background:none;border-color:var(--line2)}}
 @media screen and (min-width:641px){:where([data-theme=dark]) .table-wrap{--bg:var(--card);background:var(--card);border-color:transparent;border-radius:14px}}
 @media screen and (max-width:640px){[data-theme=dark] :is(table.cards tr,table.grid tr:not(.row-msg)){--bg:var(--card);background:var(--card);border-color:transparent;border-radius:14px;margin-bottom:10px}[data-theme=dark] .modal{border-radius:18px 18px 0 0}}
+/* 앱 잠금 */
+html:is(.locked,.veil) body>*:not(#lock){opacity:0!important;pointer-events:none!important}html.locked{overflow:hidden}
+#lock{position:fixed;inset:0;z-index:1000;background:var(--bg);display:grid;place-items:center;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));outline:none}
+.lock-box{display:grid;justify-items:center;gap:14px;width:min(290px,100%)}.lock-box>.ic{width:36px;height:36px;color:var(--blue)}.lock-box .field-msg{min-height:40px;margin:0;text-align:center}
+.lock-dots{display:flex;gap:18px;padding:6px 0}.lock-dots i{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink3)}.lock-dots i.on{background:var(--ink);border-color:var(--ink)}
+.lock-pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px 20px;justify-content:center}.lock-pad button{height:76px;border-radius:50%;border:1px solid var(--line2);background:var(--soft);font-size:27px;font-weight:500;user-select:none;-webkit-user-select:none}.lock-pad button:active{background:var(--t4)}.lock-pad .sub{margin:0;padding:0;border:0;background:none;font-size:14px;color:var(--ink2);white-space:nowrap}
+#lock .link{border:0;background:none;color:var(--blue);padding:10px;min-height:44px}.lock-box.wide{width:min(340px,100%);justify-items:stretch}.lock-box.wide label{display:grid;gap:4px;margin-top:8px}.lock-box.wide input{width:100%;min-height:44px;font-size:16px}.lock-box.wide small{color:var(--ink3);overflow-wrap:anywhere}
+.secret{-webkit-text-security:disc}#lock-rec{-webkit-text-security:none}.lock-menu{display:flex;gap:6px;margin-bottom:10px}.lock-menu .btn{flex:1;padding-left:4px;padding-right:4px}
+.lock-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}.lock-row small{display:block;color:var(--ink2);margin-top:2px;word-break:keep-all}.lock-row.col{display:grid;gap:10px;margin-bottom:10px}.lock-row .btn{flex:none}.lock-rec-show strong{display:block;font-size:24px;letter-spacing:.08em;margin-top:6px;user-select:text;-webkit-user-select:text}#applock .muted{margin-top:14px}
+@media(max-height:640px){.lock-box{gap:8px}.lock-pad{grid-template-columns:repeat(3,62px);gap:8px 20px}.lock-pad button{height:62px;font-size:23px}}
+@media print{#lock{display:none}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -254,7 +265,7 @@ table.stats .work,table.stats .nw,table.stats td.n,table.stats .lead,table.stats
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 17:50";
+const BUILD = "12월 29일 17:56";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -1410,7 +1421,7 @@ function render() {
   const warnN = activePeople(state).filter((x) => isLocked(state, x.id)).length;
   fill('nav', html`<div class="brand">${icon('logo')}<div><b>${state.settings.centerName}</b><small>통합 근무관리</small></div></div>
 ${NAV_GROUPS.map(([g, ids]) => html`<div class="nav-group"><span>${g}</span>${ids.map((id) => html`<button type="button" data-act="go" data-page="${id}" data-key="nav-${id}" class="${id === ui.page ? 'on' : ''}" ${id === ui.page ? new Safe('aria-current="page"') : ''}>${icon(PAGES[id].icon)}<span>${PAGES[id].title}</span>${id === 'warnings' && warnN > 0 && html`<em title="배정 제외 인원">${warnN}</em>`}${id === 'checkin' && attTodo() && html`<em title="오늘 출근 체크를 아직 안 했습니다">체크 전</em>`}</button>`)}</div>`)}
-<div class="nav-foot">${themePicker()}<small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small>${BUILD && html`<small>버전 ${BUILD}</small>`}</div>`);
+<div class="nav-foot">${themePicker()}${lockMenu()}<small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small>${BUILD && html`<small>버전 ${BUILD}</small>`}</div>`);
   fill('bottom-nav', html`${['dashboard', 'checkin', 'calendar', 'batch', 'people'].map((id) => html`<button type="button" data-act="go" data-page="${id}" class="${id === ui.page ? 'on' : ''} ${id === 'checkin' && attTodo() ? 'todo' : ''}">${icon(PAGES[id].icon)}<span>${{ dashboard: '대시보드', checkin: '출근 체크', calendar: '근무표', batch: '일괄 입력', people: '인원' }[id]}</span></button>`)}<button type="button" data-act="nav-toggle">${icon('menu')}<span>전체 메뉴</span></button>`);
   fill('topbar', html`<button type="button" class="icon-btn only-mobile" data-act="nav-toggle" aria-label="메뉴 열기">${icon('menu')}</button><h1>${p.title}</h1>${p.month && monthNav()}
 <div class="top-right"><span id="save-slot">${saveStateView()}</span>${guideButton(ui.page)}<button type="button" class="btn" data-act="undo" ${undoStack.length ? '' : new Safe('disabled')} title="${undoStack.length ? undoStack[undoStack.length - 1].label : '되돌릴 작업 없음'}">${icon('undo')}<span class="hide-mobile">실행 취소</span></button></div>`);
@@ -3453,6 +3464,174 @@ on('admin-pick', async () => {
 });
 
 /* ============================================================
+ * 앱 잠금: 숫자 4자리와 Face ID·지문(WebAuthn). 기기마다 따로 켜고, 연동·백업에는 넣지 않는다.
+ * 화면을 가리는 잠금이다. 저장된 내용을 암호화하지는 않으므로 안내 문구에도 그렇게 적는다.
+ * ============================================================ */
+const LOCK_KEY = 'logis-lock', LOCK_WAITS = [['0', '바로'], ['1', '1분'], ['5', '5분'], ['30', '30분']], LOCK_TRY = 5, LOCK_IDLE = 10;
+const lockRead = () => { try { const v = JSON.parse(safeStorage.get(LOCK_KEY)); return isObj(v) && v.salt && v.pin && v.rec ? v : null; } catch { return null; } };
+let lock = lockRead(), locked = null, lockHidden = 0, lockTouch = Date.now(), bioBusy = false, lockTimer = 0;
+function lockSave(v) {
+  try { if (v) localStorage.setItem(LOCK_KEY, JSON.stringify(v)); else localStorage.removeItem(LOCK_KEY); } catch { toast('이 브라우저에 저장하지 못했습니다', 'bad'); return false; }
+  lock = v; return true;
+}
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))), unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const randomDigits = (n) => { let s = ''; while (s.length < n) { const v = crypto.getRandomValues(new Uint8Array(1))[0]; if (v < 250) s += v % 10; } return s; };
+async function lockHash(text, salt) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveBits']);
+  return b64(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: unb64(salt), iterations: 200000 }, k, 256));
+}
+const lockWaitLeft = () => (lock && lock.until > Date.now() ? Math.ceil((lock.until - Date.now()) / 1000) : 0);
+const waitText = (s) => (s >= 60 ? `${Math.ceil(s / 60)}분` : `${s}초`);
+/** 비밀번호나 복구번호 확인. 5번 틀리면 30초부터 점점 길게 막는다. 맞으면 '' 아니면 안내 문구 */
+async function lockCheck(text, field) {
+  const left = lockWaitLeft(); if (left) return `여러 번 틀렸습니다. ${waitText(left)} 뒤에 다시 해 보세요.`;
+  if (await lockHash(text, lock.salt) === lock[field]) { lockSave({ ...lock, fails: 0, until: 0 }); return ''; }
+  const fails = (lock.fails || 0) + 1, until = fails >= LOCK_TRY ? Date.now() + Math.min(600, 30 * 2 ** (fails - LOCK_TRY)) * 1000 : 0; lockSave({ ...lock, fails, until });
+  return until ? `여러 번 틀렸습니다. ${waitText(lockWaitLeft())} 뒤에 다시 해 보세요.` : `번호가 맞지 않습니다. ${LOCK_TRY - fails}번 더 틀리면 잠시 막힙니다.`;
+}
+
+/* ---------- Face ID · 지문 ---------- */
+const isApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent), bioName = /iPhone|iPad/.test(navigator.userAgent) ? 'Face ID' : isApple ? 'Touch ID' : '지문·얼굴';
+const bioReady = async () => { try { return location.protocol !== 'file:' && Boolean(window.PublicKeyCredential) && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; } };
+async function bioCreate() {
+  const c = await navigator.credentials.create({ publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { name: '근무관리 앱 잠금' }, user: { id: crypto.getRandomValues(new Uint8Array(16)), name: '앱 잠금', displayName: '앱 잠금' }, pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' }, timeout: 60000 } });
+  return b64(c.rawId);
+}
+let bioAbort = null;
+async function bioCheck() {
+  bioAbort = new AbortController();
+  const c = await navigator.credentials.get({ signal: bioAbort.signal, publicKey: { challenge: crypto.getRandomValues(new Uint8Array(32)), allowCredentials: [{ type: 'public-key', id: unb64(lock.cred), transports: ['internal'] }], userVerification: 'required', timeout: 60000 } });
+  return b64(c.rawId) === lock.cred && Boolean(new Uint8Array(c.response.authenticatorData)[32] & 4);     // 본인 확인까지 마친 응답만 인정
+}
+async function bioUnlock(auto) {
+  if (bioBusy || !locked || !lock || !lock.cred) return;
+  bioBusy = true; let ok = false;
+  try { ok = await bioCheck(); if (!ok) throw new Error('UV'); } catch { if (!auto && locked) lockMsg(`${bioName} 확인을 못 했습니다. 다시 누르거나 번호를 입력하세요.`); } finally { bioBusy = false; bioAbort = null; }
+  if (ok && locked) { lockSave({ ...lock, fails: 0, until: 0 }); lockOpen(); }
+}
+
+/* ---------- 잠금 화면 ---------- */
+const lockMsg = (t) => { if ($('lock-msg')) $('lock-msg').textContent = t; };
+function lockNow() {
+  if (!lock || locked) return;
+  locked = { pin: '', view: 'pin', busy: false };
+  document.documentElement.classList.add('locked'); $('root').inert = true; const g = $('guide'); if (g) g.inert = true;
+  if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+  const el = document.createElement('div'); el.id = 'lock'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '앱 잠금'); el.tabIndex = -1; document.body.append(el);
+  drawLock(); el.focus();
+  clearInterval(lockTimer); let was = lockWaitLeft(); lockTimer = setInterval(() => { const s = lockWaitLeft(); if (locked && locked.view === 'pin' && (s || was)) lockMsg(s ? `여러 번 틀렸습니다. ${waitText(s)} 뒤에 다시 해 보세요.` : ''); was = s; }, 1000);
+  if (!document.hidden) bioUnlock(true);
+}
+function lockOpen() {
+  locked = null; clearInterval(lockTimer); if (bioAbort) bioAbort.abort(); lockHidden = 0; lockTouch = Date.now();
+  document.documentElement.classList.remove('locked', 'veil'); $('root').inert = false; const g = $('guide'); if (g) g.inert = false; if ($('lock')) $('lock').remove();
+  const top = modals[modals.length - 1]; (top ? top.el.querySelector('.modal') || top.el : $('view')).focus({ preventScroll: true });
+}
+function drawLock() {
+  const m = syncMeta(), left = lockWaitLeft(), key = (v, l, label = '') => html`<button type="button" data-act="lock-key" data-v="${v}" ${label ? new Safe(`aria-label="${label}"`) : ''}>${l}</button>`;
+  fill('lock', locked.view === 'pin' ? html`<div class="lock-box">${icon('logo')}<h1>비밀번호를 입력하세요</h1><div class="lock-dots" role="img" aria-label="숫자 4자리 중 ${locked.pin.length}자리 입력">${[0, 1, 2, 3].map((i) => html`<i class="${i < locked.pin.length ? 'on' : ''}"></i>`)}</div><p class="field-msg" id="lock-msg" role="alert">${left ? `여러 번 틀렸습니다. ${waitText(left)} 뒤에 다시 해 보세요.` : ''}</p>
+<div class="lock-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(n, n))}${lock.cred ? html`<button type="button" class="sub" data-act="lock-bio">${bioName}</button>` : html`<span></span>`}${key(0, 0)}<button type="button" class="sub" data-act="lock-key" data-v="del">지우기</button></div>
+<button type="button" class="link" data-act="lock-forgot">비밀번호를 잊었어요</button></div>`
+    : html`<div class="lock-box wide"><h1>비밀번호를 잊었을 때</h1><p>아래 방법으로 잠금을 풀면 앱 잠금이 꺼집니다. 근무 데이터는 그대로입니다.</p>
+<label>복구번호 8자리<input id="lock-rec" class="secret" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="0000-0000"></label><button type="button" class="btn primary" data-act="lock-rec">복구번호로 풀기</button>
+${m && html`<label>연동 계정 비밀번호<small>${m.email}</small><input id="lock-pw" type="password" autocomplete="current-password"></label><button type="button" class="btn" data-act="lock-login">연동 계정으로 풀기</button>`}
+<p class="field-msg" id="lock-msg" role="alert"></p><button type="button" class="link" data-act="lock-back">번호 입력으로 돌아가기</button></div>`);
+}
+async function lockKey(v) {
+  const l = locked; if (!l || l.view !== 'pin' || l.busy || lockWaitLeft()) return;
+  l.pin = v === 'del' ? l.pin.slice(0, -1) : (l.pin + v).slice(0, 4); const dots = document.querySelectorAll('#lock .lock-dots i'); dots.forEach((d, i) => d.classList.toggle('on', i < l.pin.length)); lockMsg('');
+  document.querySelector('#lock .lock-dots').setAttribute('aria-label', `숫자 4자리 중 ${l.pin.length}자리 입력`);
+  if (l.pin.length < 4) return;
+  l.busy = true; const bad = await lockCheck(l.pin, 'pin'); l.busy = false; if (locked !== l) return;
+  if (!bad) { lockOpen(); return; }
+  l.pin = ''; drawLock(); lockMsg(bad);
+}
+function lockRecovered() { lockSave(null); lockOpen(); render(); tell('잠금을 풀었습니다', '앱 잠금이 꺼졌습니다. 다시 쓰려면 메뉴 맨 아래 앱 잠금에서 새 비밀번호를 정하세요.'); }
+on('lock-key', (el) => lockKey(el.dataset.v));
+on('lock-bio', () => bioUnlock(false));
+on('lock-forgot', () => { if (bioAbort) bioAbort.abort(); locked.view = 'forgot'; drawLock(); $('lock-rec').focus(); });
+on('lock-back', () => { locked.view = 'pin'; locked.pin = ''; drawLock(); $('lock').focus(); });
+on('lock-rec', async (el) => {
+  const v = $('lock-rec').value.replace(/\D/g, ''); if (v.length !== 8) { lockMsg('복구번호 숫자 8자리를 모두 입력하세요.'); return; }
+  el.disabled = true; const bad = await lockCheck(v, 'rec'); if (!bad) lockRecovered(); else { el.disabled = false; lockMsg(bad); }
+});
+on('lock-login', async (el) => {
+  const m = syncMeta(), password = $('lock-pw').value; if (!password) { lockMsg('비밀번호를 입력하세요.'); return; }
+  el.disabled = true; lockMsg('');
+  try {
+    const r = await syncFetch(authUrl('accounts:signInWithPassword'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: m.email, password, returnSecureToken: true }) });
+    if (r.localId !== m.uid) throw new SyncError('INVALID_LOGIN'); lockRecovered();
+  } catch (e) { el.disabled = false; lockMsg(/INVALID_LOGIN|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(e.code) ? '비밀번호가 맞지 않습니다.' : /TOO_MANY/.test(e.code) ? '여러 번 틀려 잠시 막혔습니다. 몇 분 뒤에 다시 해 보세요.' : '서버에 연결하지 못했습니다. 인터넷을 확인하세요.'); }
+});
+window.addEventListener('keydown', (e) => {                                 // 잠긴 동안에는 뒤 화면의 단축키가 듣지 않게 가장 먼저 처리
+  if (!locked) return; e.stopImmediatePropagation();
+  if (locked.view === 'pin') { if (/^\d$/.test(e.key)) { e.preventDefault(); lockKey(e.key); } else if (e.key === 'Backspace') { e.preventDefault(); lockKey('del'); } }
+  else if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) { e.preventDefault(); document.querySelector(`[data-act="${e.target.id === 'lock-pw' ? 'lock-login' : 'lock-rec'}"]`).click(); }
+}, true);
+/** 앱을 켤 때 첫 화면을 그리기 전에 부른다 */
+function startLock() {
+  if (lock) lockNow();
+  document.addEventListener('visibilitychange', () => {
+    if (!lock || bioBusy) return;
+    if (document.hidden) { lockHidden = Date.now(); document.documentElement.classList.add('veil'); return; }      // 앱 전환 화면에 내용이 덜 보이게 가린다
+    if (locked) bioUnlock(true); else if (lockHidden && Date.now() - lockHidden >= lock.wait * 60000) lockNow();
+    lockHidden = 0; lockTouch = Date.now(); document.documentElement.classList.remove('veil');
+  });
+  for (const t of ['pointerdown', 'keydown', 'wheel', 'touchmove']) window.addEventListener(t, () => { lockTouch = Date.now(); }, { passive: true, capture: true });
+  setInterval(() => { if (lock && !locked && !document.hidden && Date.now() - lockTouch >= Math.max(LOCK_IDLE, lock.wait) * 60000) lockNow(); }, 10000);
+  window.addEventListener('storage', (e) => { if (e.key !== LOCK_KEY) return; lock = lockRead(); if (!lock && locked) lockOpen(); if (!blocked) render(); if ($('applock') && !locked) drawLockSet(); });
+}
+
+/* ---------- 설정 창 ---------- */
+const lockMenu = () => html`<div class="lock-menu"><button type="button" class="btn small" data-act="applock-open" data-key="applock-open">${lock ? '잠금 설정' : '앱 잠금'}</button>${lock && html`<button type="button" class="btn small" data-act="lock-now" data-key="lock-now">지금 잠그기</button>`}</div>`;
+let lockSet = null;
+on('lock-now', () => { document.body.classList.remove('nav-open'); lockNow(); });
+on('applock-open', async () => {
+  if (!window.crypto || !crypto.subtle) { tell('앱 잠금', '이 브라우저에서는 앱 잠금을 쓸 수 없습니다. 인터넷 주소로 열어 주세요.'); return; }
+  document.body.classList.remove('nav-open'); lockSet = { rec: '', form: '', bio: false }; openModal({ id: 'applock', title: '앱 잠금', body: '', foot: html`<span class="grow"></span><button type="button" class="btn" data-act="modal-close" data-key="applock-close">닫기</button>`, onClose: () => { lockSet = null; render(); } });
+  drawLockSet(); const ok = await bioReady(); if (lockSet) { lockSet.bio = ok; if (lock) drawLockSet(); }
+});
+const pinInput = (id, label) => html`<label>${label}<input id="${id}" class="secret" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="숫자 4자리"></label>`;
+function drawLockSet() {
+  const s = lockSet; if (!s) return;
+  fill('applock-body', !lock ? html`<p class="help">켜 두면 앱을 열 때마다 숫자 4자리를 묻습니다. 이 기기에만 적용되니 휴대폰과 PC에서 각각 켜세요.</p><div class="fields">${pinInput('ap-new', '새 비밀번호')}${pinInput('ap-new2', '한 번 더')}</div><p class="field-msg" id="ap-msg" role="alert"></p><button type="button" class="btn primary" data-act="applock-on" data-key="applock-on">앱 잠금 켜기</button>`
+    : html`${s.rec && html`<div class="hint info lock-rec-show"><span>비밀번호를 잊었을 때 쓰는 <b>복구번호</b>입니다. 지금 한 번만 보이니 캡처하거나 적어 두세요.<strong>${s.rec.slice(0, 4)}-${s.rec.slice(4)}</strong></span></div>`}
+<div class="lock-row"><span><b>${bioName}로 열기</b><small>${lock.cred ? '번호 대신 얼굴이나 지문으로 엽니다. 안 될 때는 번호로 열 수 있습니다.' : s.bio ? '켜면 패스키를 저장하겠냐고 묻습니다. 계속을 누르세요.' : '이 기기나 브라우저에서는 쓸 수 없습니다.'}</small></span><button type="button" class="btn ${lock.cred ? '' : 'primary'}" data-act="applock-bio" data-key="applock-bio" ${lock.cred || s.bio ? '' : new Safe('disabled')}>${lock.cred ? '끄기' : '켜기'}</button></div>
+<div class="lock-row col"><span><b>언제 잠글까요?</b><small>다른 앱으로 나갔다가 이 시간이 지나 돌아오면 잠깁니다. 앱을 새로 열 때는 항상 잠기고, 켜 둔 채 ${Math.max(LOCK_IDLE, lock.wait)}분 동안 만지지 않아도 잠깁니다.</small></span>${seg('applock-wait', LOCK_WAITS, String(lock.wait), '잠그는 시간')}</div>
+<p class="field-msg" id="ap-msg" role="alert"></p>
+${s.form ? html`<div class="fields">${pinInput('ap-old', '지금 비밀번호')}${s.form === 'change' && html`${pinInput('ap-new', '새 비밀번호')}${pinInput('ap-new2', '한 번 더')}`}</div><div class="row end"><button type="button" class="btn" data-act="applock-form" data-v="">취소</button>${s.form === 'off' ? html`<button type="button" class="btn danger" data-act="applock-off" data-key="applock-do">앱 잠금 끄기</button>` : html`<button type="button" class="btn primary" data-act="applock-change" data-key="applock-do">비밀번호 바꾸기</button>`}</div>` : html`<div class="row"><button type="button" class="btn" data-act="applock-form" data-v="change" data-key="applock-f-change">비밀번호 바꾸기</button><button type="button" class="btn danger-text" data-act="applock-form" data-v="off" data-key="applock-f-off">앱 잠금 끄기</button></div>`}
+<p class="muted">화면을 가려 주는 잠금입니다. 저장된 데이터를 암호화하지는 않으니 기기 자체의 잠금도 켜 두세요.</p>`);
+}
+const lockSay = (t) => { if ($('ap-msg')) $('ap-msg').textContent = t; };
+function newPin() {
+  const a = $('ap-new').value, b = $('ap-new2').value;
+  if (!/^\d{4}$/.test(a)) { lockSay('비밀번호는 숫자 4자리로 정하세요.'); return ''; }
+  if (a !== b) { lockSay('두 번 입력한 번호가 다릅니다.'); return ''; }
+  if (/^(\d)\1{3}$/.test(a) || a === '1234') { lockSay('너무 쉬운 번호입니다. 다른 번호로 정하세요.'); return ''; }
+  return a;
+}
+on('applock-on', async (el) => {
+  const pin = newPin(); if (!pin) return; el.disabled = true;
+  const salt = b64(crypto.getRandomValues(new Uint8Array(16))), rec = randomDigits(8);
+  const v = { salt, pin: await lockHash(pin, salt), rec: await lockHash(rec, salt), wait: 1, cred: '', fails: 0, until: 0 };
+  if (!lockSet || !lockSave(v)) return; lockSet.rec = rec; lockTouch = Date.now(); drawLockSet(); render(); toast('앱 잠금을 켰습니다', 'ok');
+});
+on('applock-form', (el) => { lockSet.form = el.dataset.v; drawLockSet(); if ($('ap-old')) $('ap-old').focus(); });
+on('applock-wait', (el) => { lockSave({ ...lock, wait: +el.dataset.v }); drawLockSet(); });
+async function oldPinOk() { const v = $('ap-old').value; if (!/^\d{4}$/.test(v)) { lockSay('지금 비밀번호 4자리를 입력하세요.'); return false; } const bad = await lockCheck(v, 'pin'); if (bad) lockSay(bad); return !bad; }
+on('applock-change', async (el) => {
+  const pin = newPin(); if (!pin) return; el.disabled = true;
+  if (await oldPinOk()) { const h = await lockHash(pin, lock.salt); if (lockSet && lockSave({ ...lock, pin: h })) { lockSet.form = ''; drawLockSet(); toast('비밀번호를 바꿨습니다', 'ok'); } } else el.disabled = false;
+});
+on('applock-off', async (el) => { el.disabled = true; if (await oldPinOk()) { if (lockSave(null)) { lockSet.form = ''; lockSet.rec = ''; drawLockSet(); render(); toast('앱 잠금을 껐습니다'); } } else el.disabled = false; });
+on('applock-bio', async (el) => {
+  if (lock.cred) { lockSave({ ...lock, cred: '' }); drawLockSet(); return; }
+  el.disabled = true; bioBusy = true; let cred = ''; try { cred = await bioCreate(); } catch (e) { console.warn(e.name); } finally { bioBusy = false; document.documentElement.classList.remove('veil'); }
+  if (!lock || !lockSet) return;
+  if (cred) lockSave({ ...lock, cred }); drawLockSet(); if (cred) toast(`이제 ${bioName}로 열 수 있습니다`, 'ok'); else lockSay(`${bioName}를 켜지 못했습니다. 번호로는 계속 열 수 있습니다.`);
+});
+
+/* ============================================================
  * 화면 가이드 (말풍선). 화면·창마다 [대상, 제목, 설명] 목록을 순서대로 보여 준다.
  * 대상이 지금 화면에 없으면 그 단계는 건너뛴다. 대상 후보가 여럿이면 || 로 구분하고 앞의 것을 먼저 쓴다.
  * ============================================================ */
@@ -4133,7 +4312,7 @@ function appSource(payload) {
 function start() {
   const h = location.hash.slice(1); if (PAGES[h]) ui.page = h;
   $('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 50 * 1024 * 1024) { tell('파일이 너무 큽니다', '이 프로그램의 백업 파일이 맞는지 확인하세요.'); return; } let text = ''; try { text = await f.text(); } catch { text = ''; } restoreText(text, f.name); });
-  bindEvents(); loadState(); render(); startSync(); startContracts();
+  startLock(); bindEvents(); loadState(); render(); startSync(); startContracts();
 }
 start();
 
