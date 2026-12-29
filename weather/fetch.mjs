@@ -22,6 +22,7 @@ const base = latestBase(NOW), midId = latestMid(NOW), id = base.join(''), today 
 const shortDone = old && old.v === 2 && names.every((n) => old.places[n] && old.places[n].base === id), midDone = old && old.mid && old.mid.base === midId && names.every((n) => old.mid.places[n]);
 if (shortDone && midDone) { console.log(`이미 최신입니다 (${id})`); process.exit(0); }
 
+const UNTIL = Date.now() + (+process.env.KMA_LIMIT || 7 * 60000);      // 서버가 느린 날에는 여기까지만 받고 저장한다. 나머지는 다음 실행 때 받는다
 class KeyError extends Error {}
 async function get([date, time], nx, ny, max) {
   const list = [];
@@ -34,6 +35,7 @@ async function get([date, time], nx, ny, max) {
 async function call(url) {
   let why = '';
   for (let n = 0; n < 3; n++) {
+    if (Date.now() > UNTIL) throw new Error(why || '시간이 모자라 다음에 받음');
     if (n) await new Promise((r) => setTimeout(r, process.env.KMA_URL ? 10 : 2000 * n));
     let text = '', status = 0;
     try { const r = await fetch(url, { signal: AbortSignal.timeout(20000) }); status = r.status; text = await r.text(); } catch { why = '연결 실패'; continue; }
