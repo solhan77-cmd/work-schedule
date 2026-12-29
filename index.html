@@ -271,6 +271,7 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 #nw-type,.new-form .lab{min-width:0}@media(max-width:640px){#day .new-form,.new-form{grid-template-columns:minmax(0,1fr)}#nw-type .seg{display:flex}#nw-type .seg button{padding:6px 8px}}#ct-q{width:100%;min-width:0;box-sizing:border-box}
 .punch-set{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:2px 12px;margin:-2px 0 10px;font-size:13px;color:var(--ink2)}.punch-set b{color:var(--ink);font-weight:600;white-space:nowrap}.punch-set .link{min-height:36px}
 .ptime-row{display:grid;gap:9px;padding:12px 0;border-bottom:1px solid var(--line)}.ptime-row:first-child{padding-top:0}.ptime-row .seg{display:flex}.ptime-row .seg button{flex:1;min-height:42px}.ptime-row label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}.ptime-row input{width:150px}.ptime-row .muted{margin:0;min-height:44px;display:flex;align-items:center}
+.pin-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:12px 0}.pin-one{display:grid;gap:1px;justify-items:center;min-height:54px;padding:7px 6px;border:1px solid var(--line2);border-radius:var(--r);background:var(--bg);color:var(--ink);min-width:0}.pin-one b{font-weight:600;max-width:100%;overflow-wrap:anywhere}.pin-one small{font-size:12px;color:var(--ink3)}.pin-one.off{background:var(--warn-s);border-color:var(--warn)}.pin-one.off b,.pin-one.off small{color:var(--warn)}
 </style>
 <style id="print-page"></style>
 </head>
@@ -282,13 +283,13 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 18:44";
+const BUILD = "12월 29일 18:53";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 20;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
+const SCHEMA_VERSION = 21;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
 const LIMITS = { name: 45, phone: 30, memo: 200, volume: 999999999, chute: 1999999999, need: 9999 };
@@ -918,6 +919,7 @@ function sanitizeState(src) {
       const x = { id, name: str(e.name, LIMITS.name), type: TYPE_IDS.includes(e.type) ? e.type : 'none', src: e.src === 'manual' ? 'manual' : 'auto' };
       if (e.ex) x.ex = true;
       if (e.part === 'none' || partIds.has(e.part)) x.part = e.part;
+      if (e.wait === true && !e.att) x.wait = true;      // 모두 출근을 누를 때 아직 안 와서 뺀 사람
       if (ATT.some(([v]) => v === e.att)) { x.att = e.att; if (e.att !== 'absent') { if (isTime(e.in)) x.in = e.in; if (isTime(e.out)) { x.out = e.out; if (Number.isInteger(e.ot) && e.ot > 0 && e.ot <= 1440) x.ot = e.ot; } } }
       out.roster.push(x);
     }
@@ -1992,7 +1994,7 @@ function drawAttend() {
 on('att-set', (el) => { attUi.marks[el.dataset.id] = el.dataset.v; attUi.dirty = true; drawAttend(); });
 on('att-clear', async () => {
   const { date } = attUi, had = state.days[date].roster.filter((e) => ATT_REASON[e.att] && e.id).map((e) => personOf(state, e.id)).filter((p) => p && attWarnings(p.id, date).length); if (!(await ask('출근 체크 지우기', `${dayLabel(date)}의 출근·지각·결근 표시와 출퇴근 시각을 모두 지울까요? 명단은 그대로 둡니다.`, [{ label: '지우기', value: true, kind: 'danger' }]))) return;
-  if (!commit(`${dayLabel(date)} 출근 체크 지우기`, (st) => { delete st.days[date].shift; st.days[date].roster.forEach((e) => { for (const f of ['att', 'in', 'out', 'ot']) delete e[f]; }); })) return;
+  if (!commit(`${dayLabel(date)} 출근 체크 지우기`, (st) => { delete st.days[date].shift; st.days[date].roster.forEach((e) => { for (const f of ['att', 'in', 'out', 'ot', 'wait']) delete e[f]; }); })) return;
   await closeModal('attend', true); refreshOpenDay(); toast('출근 체크를 지웠습니다'); await offerWarnCancel(date, had, '출근 체크를 지운');
 });
 on('att-save', async () => {
@@ -2000,7 +2002,7 @@ on('att-save', async () => {
   const saved = attUi, { date, marks } = attUi, prev = Object.fromEntries(state.days[date].roster.map((e) => [attKey(e), e.att]));
   if (!commit(`${dayLabel(date)} 출근 체크`, (st) => {
     const punched = saved.punched || Object.values(saved.times).some((t) => t.in);      // 출근 버튼을 쓰는 날은 아직 안 누른 사람을 출근으로 치지 않는다
-    st.days[date].roster.forEach((e) => { const k = attKey(e), m = marks[k] || (!punched || saved.times[k].in || saved.times[k].out ? 'ok' : ''); if (m) e.att = m; else delete e.att; }); writeTimes(st, saved);
+    st.days[date].roster.forEach((e) => { const k = attKey(e), m = marks[k] || ((!punched && !e.wait) || saved.times[k].in || saved.times[k].out ? 'ok' : ''); if (m) { e.att = m; delete e.wait; } else delete e.att; }); writeTimes(st, saved);
   })) return;
   await closeModal('attend', true); refreshOpenDay();
   const d = state.days[date], gone = attCount(d, 'absent'), late = attCount(d, 'late'), short = d.need == null ? 0 : Math.max(0, d.need - workers(d).length);
@@ -2719,7 +2721,7 @@ const attLabel = (d) => (hasAtt(d) && !attLeft(d) ? '출결 수정' : '출근 �
 const attTodo = () => { const d = state.days[today]; return Boolean(d && d.roster.length && !hasAtt(d)); };
 const attButton = (date, d, key, cls = '') => html`<button type="button" class="btn ${cls}" data-act="att-open" data-date="${date}" data-key="${key}" aria-label="${dayLabel(date)} ${attLabel(d)}">${attLabel(d)}</button>`;
 /** 오늘 명단: 사람마다 출근·퇴근 버튼. 누른 뒤에는 시각이 보이고, 고칠 때는 시각을 누른다 */
-const punchList = (d) => html`<div class="punch-list" id="punch-list">${[...d.roster].sort((a, b) => (TYPE_IDS.indexOf(a.type) + 9) % 9 - (TYPE_IDS.indexOf(b.type) + 9) % 9).map((e) => { const k = attKey(e), cell = (f) => (e.att === 'absent' ? '' : e[f] ? html`<button type="button" class="btn punch done" data-act="att-open" data-date="${today}" data-key="pd-${f}-${k}" aria-label="${e.name} ${PUNCH[f]} ${e[f]} 고치기"><small>${PUNCH[f]}</small>${e[f]}</button>` : punchButton(today, f, k, e.name)); return html`<div class="punch-row"><span class="who"><b>${e.name}</b>${typeTag(e.type)}${attMark(e)}</span>${e.att === 'absent' ? html`<span class="muted">결근</span>` : html`${cell('in')}${cell('out')}`}</div>`; })}</div>`;
+const punchList = (d) => html`<div class="punch-list" id="punch-list">${[...d.roster].sort((a, b) => (TYPE_IDS.indexOf(a.type) + 9) % 9 - (TYPE_IDS.indexOf(b.type) + 9) % 9).map((e) => { const k = attKey(e), cell = (f) => (e.att === 'absent' ? '' : e[f] ? html`<button type="button" class="btn punch done" data-act="att-open" data-date="${today}" data-key="pd-${f}-${k}" aria-label="${e.name} ${PUNCH[f]} ${e[f]} 고치기"><small>${PUNCH[f]}</small>${e[f]}</button>` : punchButton(today, f, k, e.name)); return html`<div class="punch-row"><span class="who"><b>${e.name}</b>${typeTag(e.type)}${attMark(e)}${e.wait && html`<span class="tag warn">안 옴</span>`}</span>${e.att === 'absent' ? html`<span class="muted">결근</span>` : html`${cell('in')}${cell('out')}`}</div>`; })}</div>`;
 function viewCheckin() {
   const t = state.days[today], n = t ? t.roster.length : 0, done = hasAtt(t), left = done ? attLeft(t) : 0, late = done ? attCount(t, 'late') : 0, gone = done ? attCount(t, 'absent') : 0, ot = done ? t.roster.filter((e) => e.ot).length : 0;
   const days = Object.keys(state.days).filter((k) => k.startsWith(ui.month) && k <= today && state.days[k].roster.length).sort().reverse(), open = (d) => !hasAtt(d) || attLeft(d) > 0, miss = days.filter((k) => k < today && open(state.days[k]));
@@ -3154,21 +3156,50 @@ on('ptime-save', () => {
   closeModal('ptime', true); if (attUi) drawAttend(); toast(`출근 ${punchSays('in')} · 퇴근 ${punchSays('out')}`, 'ok');
 });
 /** keys의 사람에게 time을 넣고 바로 저장한다. 창에서 고치던 다른 내용은 건드리지 않는다 */
-async function punch(date, f, keys, time, note = '') {
+async function punch(date, f, keys, time, note = '', { att = '', wait = [] } = {}) {
   const u = attUi && attUi.date === date ? attUi : null, d = state.days[date], base = u && isTime(u.shift.start) && isTime(u.shift.end) ? u.shift : d.shift || state.settings.work, ot = f === 'out' ? overtimeOf(base, time) : 0, set = new Set(keys), names = d.roster.filter((e) => set.has(attKey(e)));
   if (!names.length) return;
   if (ot > 480 && !(await ask('잔업 시간을 확인하세요', `퇴근 ${time}이면 잔업이 ${durText(ot)}입니다. 기준 근무시간 ${base.start}~${base.end}이 맞나요?`, [{ label: '맞아요, 저장', value: true, kind: 'primary' }]))) return;
   if (!commit(`${dayLabel(date)} ${names.length > 1 ? `${names.length}명` : names[0].name} ${PUNCH[f]}`, (st) => {
-    const x = st.days[date]; for (const e of x.roster) if (set.has(attKey(e))) { if (!e.att || e.att === 'absent') e.att = 'ok'; e[f] = time; if (f === 'out') { delete e.ot; if (ot) e.ot = ot; } }
+    const x = st.days[date]; for (const e of x.roster) if (set.has(attKey(e))) { if (att || !e.att || e.att === 'absent') e.att = att || 'ok'; delete e.wait; e[f] = time; if (f === 'out') { delete e.ot; if (ot) e.ot = ot; } }
+    for (const e of x.roster) if (wait.includes(attKey(e)) && !e.att) e.wait = true;
     x.shift = { ...base };
-  })) return;
-  if (attUi && attUi === u) { for (const k of keys) { u.times[k][f] = time; if (!u.marks[k]) u.marks[k] = 'ok'; } u.punched = true; if (!u.had) { u.had = true; attFoot(); } drawAttend(); }
-  refreshOpenDay(); toast(`${names.length > 1 ? `${names.length}명` : names[0].name} ${PUNCH[f]} ${time}${note}`, 'ok', true);
+  })) return false;
+  if (attUi && attUi === u) { for (const k of keys) { u.times[k][f] = time; if (att || !u.marks[k]) u.marks[k] = att || 'ok'; } u.punched = true; if (!u.had) { u.had = true; attFoot(); } drawAttend(); }
+  refreshOpenDay(); toast(`${names.length > 1 ? `${names.length}명` : names[0].name} ${att === 'late' ? '지각 ' : ''}${PUNCH[f]} ${time}${note}`, 'ok', true); return true;
 }
-on('punch', (el) => punch(el.dataset.date, el.dataset.f, [el.dataset.id], punchTime(el.dataset.date, el.dataset.f)));
+/** 아직 안 온 사람: 모두 출근에서 뺐거나, 시각 없이 지각으로 먼저 표시한 사람 */
+const isWaiting = (date, e) => { const v = punchView(date, e), u = attUi && attUi.date === date ? attUi : null; return !v.in && !v.off && (Boolean(e.wait) || (u ? u.marks[v.k] : e.att) === 'late'); };
+on('punch', async (el) => {
+  const { date, f, id } = el.dataset, e = state.days[date].roster.find((x) => attKey(x) === id); if (!e) return;
+  if (f !== 'in' || !punchLive(date) || !isWaiting(date, e)) { await punch(date, f, [id], punchTime(date, f)); return; }
+  // 늦게 온 사람은 지정 시각이 아니라 실제로 누른 시각을 넣고, 지각인지 묻는다
+  const time = nowHM(), u = attUi && attUi.date === date ? attUi : null, marked = (u ? u.marks[id] : e.att) === 'late', start = ((u && u.shift) || state.days[date].shift || state.settings.work).start, late = isTime(start) ? toMin(time) - toMin(start) : 0;
+  const att = marked ? 'late' : await ask(`${e.name} 님 출근 ${time}`, late > 0 ? `기준 출근 시각 ${start}보다 ${durText(late)} 늦었습니다. 지각으로 표시할까요?` : '지각으로 표시할까요?', [{ label: '그냥 출근', value: 'ok' }, { label: '지각으로 저장', value: 'late', kind: 'primary' }]);
+  if (!att) return;
+  const prev = Object.fromEntries(state.days[date].roster.map((x) => [attKey(x), x.att]));
+  if (await punch(date, 'in', [id], time, '', { att }) && att === 'late') await offerWarnings(date, prev);
+});
 on('punch-all', async (el) => {
   const { date, f } = el.dataset, { go, skip } = punchTargets(date, f); if (!go.length) return;
+  if (f === 'in' && go.length > 1) { openPin(date, go); return; }
   await punch(date, f, go.map((x) => x.k), punchTime(date, f), skip.length ? ` · 출근 기록이 없는 ${skip.length}명은 뺐습니다` : '');
+});
+/* 모두 출근: 아직 안 온 사람 빼기 */
+let pinUi = null;
+function openPin(date, go) {
+  pinUi = { date, list: go.map((x) => ({ k: x.k, name: x.e.name, type: x.e.type })), out: new Set(go.filter((x) => isWaiting(date, x.e)).map((x) => x.k)) };
+  openModal({ id: 'pin', title: '안 온 사람이 있나요?', body: '', foot: '', onClose: () => { pinUi = null; } }); drawPin();
+}
+function drawPin() {
+  const { list, out: off, date } = pinUi, n = list.length - off.size, at = punchTime(date, 'in');
+  fill('pin-body', html`<p class="help"><b>아직 안 온 사람만</b> 누르세요. 모두 왔으면 바로 아래 버튼을 누르면 됩니다.</p><div class="pin-list">${list.map((x) => html`<button type="button" class="pin-one ${off.has(x.k) ? 'off' : ''}" data-act="pin-tog" data-id="${x.k}" data-key="pin-${x.k}" aria-pressed="${String(off.has(x.k))}"><b>${x.name}</b><small>${off.has(x.k) ? '안 옴' : typeInfo(x.type).short}</small></button>`)}</div>${off.size > 0 && punchLive(date) && html`<p class="muted">뺀 사람이 오면 그 사람의 출근 버튼을 누르세요. 그때 시각이 들어가고 지각인지 물어봅니다.</p>`}`);
+  fill('pin-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><button type="button" class="btn primary" data-act="pin-go" data-key="pin-go" ${n && isTime(at) ? '' : new Safe('disabled')}>${off.size ? `${off.size}명 빼고 ` : ''}${n}명 출근 ${at}</button>`);
+}
+on('pin-tog', (el) => { const k = el.dataset.id; if (!pinUi.out.delete(k)) pinUi.out.add(k); drawPin(); });
+on('pin-go', async () => {
+  const { date, list, out: off } = pinUi, keys = list.map((x) => x.k).filter((k) => !off.has(k)); if (!keys.length) return;
+  await closeModal('pin', true); await punch(date, 'in', keys, punchTime(date, 'in'), off.size ? ` · ${off.size}명 뺌` : '', { wait: punchLive(date) ? [...off] : [] });
 });
 /** 되돌리기를 누르면 열려 있는 창의 시각도 저장된 내용으로 맞춘다 */
 function syncAttUi() {
@@ -3807,7 +3838,7 @@ const GUIDES = {
   checkin: [
     ['.month-nav', '볼 달 고르기', '지난달 출근 체크도 여기서 옮겨 가며 볼 수 있습니다.'],
     ['#ci-today', '오늘 출근 체크', '매일 여기만 누르면 됩니다. 배정 명단이나 배정 현황에서 체크해도 똑같이 바뀝니다.'],
-    ['.punch-bar', '모두 출근 · 모두 퇴근', '아직 안 누른 사람 모두에게 시각이 들어가고 바로 저장됩니다.'],
+    ['.punch-bar', '모두 출근 · 모두 퇴근', '모두 출근을 누르면 아직 안 온 사람을 뺄 수 있습니다. 뺀 사람은 왔을 때 따로 누르면 지각인지 물어봅니다.'],
     ['[data-key=ptime-open]', '버튼 시각 설정', '누른 시각을 넣을지, 09:00처럼 정해 둔 시각을 넣을지 출근과 퇴근을 따로 고릅니다.'],
     ['#punch-list', '한 사람씩', '출근이나 퇴근을 누르면 그 시각이 들어갑니다. 들어간 시각을 누르면 고칠 수 있습니다.'],
     ['#ci-miss', '깜빡한 날', '출근 체크를 안 한 지난 날짜입니다. 누르면 바로 체크할 수 있습니다.'],
@@ -3926,7 +3957,7 @@ const GUIDES = {
   ],
   attend: [
     ['.att-shift', '기준 근무시간', '정해진 출퇴근 시각입니다. 퇴근이 이보다 늦으면 잔업으로 계산합니다. 한 번 저장하면 다음에도 그대로 나옵니다.'],
-    ['.punch-bar', '모두 출근 · 모두 퇴근', '아직 안 누른 사람만 한꺼번에 들어갑니다. 먼저 온 사람이나 잔업하는 사람은 따로 처리하세요.'],
+    ['.punch-bar', '모두 출근 · 모두 퇴근', '아직 안 누른 사람만 한꺼번에 들어갑니다. 안 온 사람은 뺄 수 있고, 잔업하는 사람은 따로 처리하세요.'],
     ['.att-list', '다른 사람만 바꾸세요', '처음에는 모두 출근입니다. 지각·결근한 사람만 누르면 됩니다.'],
     ['#attend .strip', '인원 확인', '출근, 지각, 결근 인원이 바로 계산됩니다.'],
     ['[data-act="att-clear"]', '체크 지우기', '그날 출근 표시를 모두 지웁니다. 명단은 남습니다.'],
