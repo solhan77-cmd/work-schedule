@@ -19,7 +19,7 @@ let old = null; try { old = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {
 /** 중기예보(4일 뒤부터): 06시·18시 발표. 30분 여유를 둔다 */
 function latestMid(now) { const t = new Date(now + 9 * 3600000 - 390 * 60000); return plain(t.toISOString().slice(0, 10)) + (t.getUTCHours() < 12 ? '0600' : '1800'); }
 const base = latestBase(NOW), midId = latestMid(NOW), id = base.join(''), today = day(NOW), names = places.map(([n]) => n);
-const shortDone = old && names.every((n) => old.places[n] && old.places[n].base === id), midDone = old && old.mid && old.mid.base === midId && names.every((n) => old.mid.places[n]);
+const shortDone = old && old.v === 2 && names.every((n) => old.places[n] && old.places[n].base === id), midDone = old && old.mid && old.mid.base === midId && names.every((n) => old.mid.places[n]);
 if (shortDone && midDone) { console.log(`이미 최신입니다 (${id})`); process.exit(0); }
 
 class KeyError extends Error {}
@@ -47,7 +47,7 @@ async function call(url) {
 const extremes = (items, into) => { for (const i of items) { const k = i.category === 'TMN' ? 'min' : i.category === 'TMX' ? 'max' : ''; if (k) (into[dash(i.fcstDate)] ||= {})[k] = +i.fcstValue; } return into; };
 
 const grids = new Map(); for (const [n, x, y] of places) { const g = `${x},${y}`; if (!grids.has(g)) grids.set(g, { x, y, names: [] }); grids.get(g).names.push(n); }
-const out = { base: id, places: shortDone ? old.places : {}, mid: (old && old.mid) || null }, queue = shortDone ? [] : [...grids.values()]; let failed = 0, stop = null;
+const out = { v: 2, base: id, places: shortDone ? old.places : {}, mid: (old && old.mid) || null }, queue = shortDone ? [] : [...grids.values()]; let failed = 0, stop = null;
 async function work() {
   for (let g; !stop && (g = queue.shift());) {
     const before = old && old.places[g.names[0]];
