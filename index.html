@@ -278,6 +278,12 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 #hello-wx{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}#hello-wx:empty{display:none}.wx-row{display:flex;align-items:center;gap:12px}.wx-row p{margin:0;word-break:keep-all}.wx-row>p,.wx-say{flex:1;min-width:0}.wx-ic{font-size:26px;line-height:1.1;flex:none;min-width:36px;text-align:center}.wx-say small{display:block;color:var(--ink2);font-size:13px;margin-top:2px}.wx-say small b{color:var(--ink)}.wx-say .wx-src{color:var(--ink3);font-size:11.5px}.wx-row .link{flex:none;min-height:36px}
 .wx-form{grid-template-columns:minmax(0,1fr)}#wx-body>.btn{width:100%;margin:10px 0 0}.wx-key{display:grid;gap:8px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}.wx-key input{width:100%;min-width:0;box-sizing:border-box}.wx-key .muted{margin:0}
 .wx-say small span{white-space:nowrap}@media(max-width:640px){dl.mini dd{white-space:nowrap;font-size:14px;letter-spacing:-.02em}}
+/* 일주일 날씨 */
+.wx-more{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:42px;margin-top:10px;border:0;border-radius:var(--r);background:var(--soft);color:var(--ink2);font:inherit;font-size:13.5px;font-weight:600}.wx-more i{font-style:normal}#wx-week{margin-top:8px}#wx-week>.muted{margin:10px 0}
+.wk-row{display:grid;grid-template-columns:minmax(62px,1.1fr) 1fr 1fr minmax(92px,1.3fr);align-items:center;gap:4px;padding:7px 2px;border-top:1px solid var(--line)}.wk-row b small{margin-left:5px;font-size:12px;font-weight:400;color:var(--ink3)}.wk-head{border-top:0;padding:2px;font-size:12px;color:var(--ink3)}.wk-head span{text-align:center}.wk-head span:last-child,.wk-t{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.wk-part{display:flex;align-items:center;justify-content:center;gap:4px;min-width:0}.wk-part i{font-style:normal;font-size:19px;line-height:1.2}.wk-part small{min-width:30px;font-size:12px;color:var(--ink2)}.wk-t em{font-style:normal;font-weight:600}.wk-t .lo{color:var(--blue)}.wk-t .hi{color:var(--bad)}#wx-week .wx-src{margin:8px 0 0;font-size:11.5px;color:var(--ink3)}
+@media(min-width:900px){#wx-week{max-width:560px}.wx-more{width:auto;padding:0 18px}}
+@media(max-width:360px){.wk-row{grid-template-columns:62px 1fr 1fr 74px}.wk-part{gap:2px}.wk-part i{font-size:16px}.wk-part small{min-width:26px;font-size:11px}.wk-row b small{margin-left:3px;font-size:11px}.wk-t{font-size:13px}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -289,7 +295,7 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 21:00";
+const BUILD = "12월 29일 21:22";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -3902,25 +3908,31 @@ async function wxFromKma(w) {
   return { src: 'kma', base: base.join(''), day, ...ext, hours: Object.values(map).filter((x) => x.temp !== null) };
 }
 const WX_FILE = 'https://raw.githubusercontent.com/solhan77-cmd/work-schedule/weather/weather.json';
+let wxFile = null;      // 받아 둔 파일. 오늘 날씨와 일주일 날씨가 10분 동안 같이 쓴다
+async function fileGet() { if (wxFile && Date.now() - wxFile.at < 600000) return wxFile.body; const r = await wxGet(WX_FILE); if (!r.ok || !r.body || !r.body.places) throw new Error('FILE'); wxFile = { at: Date.now(), body: r.body }; return r.body; }
 /** 목록에 있는 지역이면 그 지역, 내 위치면 20km 안의 가장 가까운 지역 */
 function wxNear(w) {
   if (placeOf(w.name)) return w.name; const far = ([, a, b]) => Math.hypot((a - w.lat) * 111, (b - w.lon) * 89), best = PLACES.flatMap(([, l]) => l).sort((a, b) => far(a) - far(b))[0]; return far(best) <= 20 ? best[0] : '';
 }
 async function wxFromFile(w) {
-  const name = wxNear(w); if (!name) throw new Error('FILE'); const r = await wxGet(WX_FILE), p = r.ok && r.body && r.body.places && r.body.places[name];
+  const name = wxNear(w); if (!name) throw new Error('FILE'); const p = (await fileGet()).places[name];
   if (!p || !/^\d{12}$/.test(p.base) || !Array.isArray(p.hours)) throw new Error('FILE');
   const b = p.base, at = Date.parse(`${b.slice(0, 4)}-${b.slice(4, 6)}-${b.slice(6, 8)}T${b.slice(8, 10)}:00:00+09:00`); if (!(Date.now() - at < 9 * 3600000)) throw new Error('OLD');      // 자동 받기가 멈췄으면 쓰지 않는다
   const e = (p.ext && p.ext[today]) || {}; return { src: 'kma', file: true, near: name === w.name ? '' : name, base: b, day: today, min: e.min, max: e.max, hours: p.hours.map(([t, temp, pop, wet, sky]) => ({ t, temp, pop, wet, sky })) };
 }
-async function wxFromMet(w) {
+/** MET Norway는 우리나라 자료를 3시간 넘게 보관해 쓰라고 한다. 오늘 날씨와 일주일 날씨가 한 번 받은 것을 같이 쓴다 */
+const WX_MET = BASE_KEY + ':weather-met';
+async function metGet(w) {
+  const id = `${w.lat.toFixed(2)},${w.lon.toFixed(2)}`; try { const c = JSON.parse(safeStorage.get(WX_MET)); if (c && c.id === id && Date.now() - c.at < 3 * 3600000 && c.at <= Date.now() + 60000) return c.hours; } catch { /* 다시 받음 */ }
   const r = await wxGet(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${w.lat.toFixed(2)}&lon=${w.lon.toFixed(2)}`); if (!r.ok || !r.body) throw new Error('MET');
   const hours = [];
-  for (const x of r.body.properties.timeseries.slice(0, 70)) {
-    const n = x.data.next_1_hours; if (!n) continue; const c = n.summary.symbol_code, mm = n.details.precipitation_amount || 0;
-    hours.push({ t: new Date(Date.parse(x.time) + 9 * 3600000).toISOString().slice(0, 13), temp: x.data.instant.details.air_temperature, pop: null, wet: mm < 0.1 ? 0 : /snow/.test(c) ? 3 : /sleet/.test(c) ? 2 : /rain/.test(c) ? 1 : 0, sky: /clearsky|fair/.test(c) ? 1 : /partly/.test(c) ? 3 : 4 });
+  for (const x of r.body.properties.timeseries) {
+    const one = x.data.next_1_hours, n = one || x.data.next_6_hours; if (!n) continue; const c = n.summary.symbol_code, mm = n.details.precipitation_amount || 0;
+    hours.push({ t: new Date(Date.parse(x.time) + 9 * 3600000).toISOString().slice(0, 13), one: Boolean(one), temp: x.data.instant.details.air_temperature, pop: null, wet: mm < 0.1 ? 0 : /snow/.test(c) ? 3 : /sleet/.test(c) ? 2 : /rain/.test(c) ? 1 : 0, sky: /clearsky|fair/.test(c) ? 1 : /partly/.test(c) ? 3 : 4 });
   }
-  return { src: 'met', day: today, hours };
+  writeStorage(WX_MET, JSON.stringify({ id, at: Date.now(), hours })); return hours;
 }
+async function wxFromMet(w) { return { src: 'met', day: today, hours: (await metGet(w)).filter((x) => x.one) }; }
 const wxPlaceId = () => { const w = state.settings.weather; return `${w.name},${w.lat},${w.lon},${w.key ? 'k' : ''}`; };
 const wxSaved = () => { try { const c = JSON.parse(safeStorage.get(WX_KEY)); return c && c.id === wxPlaceId() && Array.isArray(c.hours) && Date.now() - c.at < 12 * 3600000 && c.at <= Date.now() + 60000 ? c : null; } catch { return null; } };
 const wxFresh = (c) => Boolean(c) && (c.src === 'kma' ? (c.base === kmaBase().join('') || (c.file && Date.now() - c.at < 1200000)) && c.day === today : Date.now() - c.at < 3 * 3600000);
@@ -3934,7 +3946,44 @@ async function wxEnsure(force = false) {
     if (!c) c = await wxFromMet(w); wxUi.failAt = 0; if (id === wxPlaceId()) writeStorage(WX_KEY, JSON.stringify({ ...c, id, at: Date.now(), keyBad, missed: c.src === 'met' }));
   } catch { wxUi.failAt = Date.now(); } finally { wxUi.busy = false; drawWeather(); if (id !== wxPlaceId()) wxEnsure(true); }
 }
-setInterval(() => { if (!wxOn() || ui.page !== 'dashboard' || document.visibilityState !== 'visible') return; drawWeather(); wxEnsure(); }, 60000);
+setInterval(() => { if (!wxOn() || ui.page !== 'dashboard' || document.visibilityState !== 'visible') return; drawWeather(); wxEnsure(); weekEnsure(); }, 60000);
+
+/* 일주일 날씨: 가까운 날은 단기예보, 그 뒤는 중기예보, 빠진 날은 MET Norway로 채운다 */
+const wxWeek = { open: false, busy: false, id: '', at: 0, days: null, metFrom: '', bad: false };
+/** 시간별 예보를 하루(오전·오후)로 묶는다. 비·눈이 한 번이라도 있으면 그 표시, 없으면 가장 많은 하늘 */
+function dayParts(list) {
+  const part = (l) => { if (!l.length) return null; const w = l.filter((x) => x.wet), kinds = new Set(w.map((x) => (x.wet === 4 ? 1 : x.wet))), pops = l.filter((x) => x.pop != null).map((x) => x.pop), n = (s) => l.filter((x) => x.sky === s).length; return [!w.length ? 0 : kinds.size > 1 ? 2 : w[0].wet, [1, 3, 4].sort((a, b) => n(b) - n(a) || b - a)[0], pops.length ? Math.max(...pops) : null]; };
+  const h = (x) => +x.t.slice(11); return { am: part(list.filter((x) => h(x) >= 6 && h(x) < 12)), pm: part(list.filter((x) => h(x) >= 12)) };
+}
+function weekOf(kma, ext, mid, met) {
+  const days = []; let metFrom = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(today, i), k = kma.filter((x) => x.t.startsWith(d)), e = ext[d] || {}, m = mid[d], own = i === 0 ? k.length > 0 : k.some((x) => +x.t.slice(11) >= 18) && k.some((x) => +x.t.slice(11) <= 9), n = met.filter((x) => x.t.startsWith(d)), temps = (own ? k : n).map((x) => x.temp), far = temps.length ? [Math.min(...temps), Math.max(...temps)] : [null, null];
+    let x = own ? { ...dayParts(k), min: e.min ?? far[0], max: e.max ?? far[1] } : m ? { am: m.am, pm: m.pm, min: m.min ?? far[0], max: m.max ?? far[1] } : n.length ? { ...dayParts(n), min: far[0], max: far[1], met: true } : null;
+    if (!x) continue; if (x.met && !metFrom) metFrom = d; days.push({ d, ...x });
+  }
+  return { days, metFrom };
+}
+async function weekEnsure(force = false) {
+  const w = { ...state.settings.weather }, id = `${wxPlaceId()},${today}`; if (!wxOn() || !wxWeek.open || wxWeek.busy || (!force && wxWeek.id === id && Date.now() - wxWeek.at < (wxWeek.bad ? 60000 : 1200000))) return;
+  if (wxWeek.id !== id) wxWeek.days = null; wxWeek.busy = true; drawWeather();
+  try {
+    let kma = [], ext = {}, mid = {}, met = []; const name = wxNear(w), saved = wxSaved();
+    try { const f = await fileGet(), p = await wxFromFile(w); kma = p.hours; ext = f.places[name].ext || {}; const m = f.mid && f.mid.places && f.mid.places[name], b = f.mid && f.mid.base; if (m && Date.now() - Date.parse(`${b.slice(0, 4)}-${b.slice(4, 6)}-${b.slice(6, 8)}T${b.slice(8, 10)}:00:00+09:00`) < 36 * 3600000) mid = m; } catch { if (saved && saved.src === 'kma') { kma = saved.hours; if (saved.min != null && saved.max != null) ext = { [today]: { min: saved.min, max: saved.max } }; } }
+    let r = weekOf(kma, ext, mid, []); if (r.days.length < 7 || r.days.some((x) => x.min == null)) { met = await metGet(w).catch(() => []); r = weekOf(kma, ext, mid, met); }
+    Object.assign(wxWeek, { id, at: Date.now(), days: r.days.length ? r.days : null, metFrom: r.metFrom, bad: r.days.length < 7 });
+  } catch { Object.assign(wxWeek, { id, at: Date.now(), bad: true }); } finally { wxWeek.busy = false; drawWeather(); if (id !== `${wxPlaceId()},${today}`) weekEnsure(); }
+}
+on('wx-more', () => { wxWeek.open = !wxWeek.open; drawWeather(); weekEnsure(); });
+const skyIcon = (p) => (p ? (p[0] ? WET[p[0]][0] : p[1] === 1 ? '☀️' : p[1] === 3 ? '⛅' : '☁️') : '');
+const skyName = (p) => (p ? (p[0] ? WET[p[0]][1] : p[1] === 1 ? '맑음' : p[1] === 3 ? '구름 많음' : '흐림') : '지남');
+function weekView() {
+  const more = html`<button type="button" class="wx-more" data-act="wx-more" data-key="wx-more" aria-expanded="${String(wxWeek.open)}" aria-controls="wx-week">${wxWeek.open ? '일주일 날씨 접기' : '일주일 날씨 더보기'}<i aria-hidden="true">${wxWeek.open ? '▴' : '▾'}</i></button>`; if (!wxWeek.open) return more;
+  const cell = (p, l) => html`<span class="wk-part" aria-label="${l} ${skyName(p)}${p && p[2] != null ? ` ${p[2]}%` : ''}"><i>${p ? skyIcon(p) : '–'}</i><small>${p && p[2] != null ? `${p[2]}%` : ''}</small></span>`;
+  const body = !wxWeek.days ? html`<p class="muted">${wxWeek.busy || !wxWeek.bad ? '일주일 날씨를 불러오는 중이에요…' : '일주일 날씨를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'}</p>`
+    : html`<div class="wk-row wk-head" aria-hidden="true"><span></span><span>오전</span><span>오후</span><span>최저 / 최고</span></div>${wxWeek.days.map((x, i) => html`<div class="wk-row"><b class="${dayCls(x.d)}">${i === 0 ? '오늘' : i === 1 ? '내일' : WEEK[dow(x.d)]}<small>${+x.d.slice(5, 7)}/${+x.d.slice(8)}</small></b>${cell(x.am, '오전')}${cell(x.pm, '오후')}<span class="wk-t">${x.min == null ? '–' : html`<em class="lo">${Math.round(x.min)}°</em> / <em class="hi">${Math.round(x.max)}°</em>`}</span></div>`)}<p class="wx-src">${wxWeek.metFrom === wxWeek.days[0].d ? '자료: MET Norway' : wxWeek.metFrom ? `자료: 기상청 · ${dayLabel(wxWeek.metFrom)}부터 MET Norway` : '자료: 기상청'}. 먼 날일수록 바뀔 수 있어요.</p>`;
+  return html`${more}<div id="wx-week">${body}</div>`;
+}
 
 const WET = { 1: ['☔', '비'], 2: ['🌨️', '비나 눈'], 3: ['☃️', '눈'], 4: ['☔', '소나기'] };
 const hourText = (h) => (h === 0 ? '밤 12시' : h < 6 ? `새벽 ${h}시` : h < 12 ? `오전 ${h}시` : h === 12 ? '낮 12시' : h < 18 ? `오후 ${h - 12}시` : `저녁 ${h - 12}시`);
@@ -3948,6 +3997,8 @@ function wxTalk(c) {
     const kinds = new Set(list.map((x) => x.wet)), snow = kinds.has(3), rain = kinds.has(1) || kinds.has(4), kind = snow && !rain && !kinds.has(2) ? 3 : !snow && !kinds.has(2) ? list[0].wet : 2;
     icon = WET[kind][0]; head = `${when}${list[0].t === now ? '지금부터' : hourText(+list[0].t.slice(11)) + '쯤'} ${WET[kind][1]} 예보가 있어요.`;
     say = pickOf(kind === 3 ? ['미끄러우니 안전운전하세요!', '눈싸움 한판 해볼까요? 길은 조심조심!', '눈사람 만들 준비 되셨나요? 운전은 천천히!'] : kind === 2 ? ['우산 챙기고 안전운전하세요!', '길이 미끄러울 수 있어요. 조심조심!'] : ['우산 챙기세요!', '우산 잊지 마세요! 빗길 안전운전!', '우산 챙기셨나요? 바닥 미끄럼도 조심해요!'], today);
+  } else if (temps.length && wxNight()) {
+    const nt = next.map((x) => x.temp), lo = Math.min(...nt), hi = Math.max(...nt); say = !nt.length ? '비나 눈 소식은 없어요. 조심히 들어가세요!' : hi >= 33 ? `내일은 ${Math.round(hi)}°까지 올라요. 물 넉넉히 챙기세요!` : lo <= -10 ? `내일은 ${Math.round(lo)}°까지 떨어져요. 핫팩이랑 장갑 챙기세요!` : lo <= 0 ? `내일 아침은 ${Math.round(lo)}°예요. 따뜻하게 입고 나오세요!` : '내일까지 비나 눈 소식은 없어요. 푹 쉬세요!';
   } else if (temps.length) say = max >= 33 ? '푹푹 찌는 날이에요. 물 자주 마시고 그늘에서 쉬어요!' : min <= -10 ? '꽁꽁 추운 날이에요. 핫팩이랑 장갑 챙기세요!' : max <= 3 ? '추워요! 따뜻하게 껴입고 나오세요!' : max - min >= 12 ? '일교차가 커요. 겉옷 하나 챙기세요!' : cur && cur.sky === 1 ? '맑은 날이에요. 기분 좋게 시작해요!' : '비나 눈 소식은 없어요!';
   return { icon, head, say, cur, range: c.day === today && c.min != null && c.max != null, min, max, pop: left.some((x) => x.pop != null) ? Math.max(...left.map((x) => x.pop || 0)) : null };
 }
@@ -3957,12 +4008,13 @@ function weatherView() {
   if (!w.name) return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">🌦️</span><p>오늘 날씨도 여기에서 볼 수 있어요.</p>${wxSetButton('지역 고르기')}</div>`;
   const c = wxSaved(), t = c && wxTalk(c);
   if (!t || !t.cur) return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">🌦️</span><p>${wxUi.busy || !wxUi.failAt ? `${w.name} 날씨를 불러오는 중이에요…` : '날씨를 불러오지 못했어요.'}</p>${wxUi.failAt > 0 && !wxUi.busy && html`<button type="button" class="link" data-act="wx-retry" data-key="wx-retry">다시 받기</button>`}${wxSetButton('설정')}</div>`;
-  return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">${t.icon}</span><div class="wx-say"><p>${t.head && html`<b>${t.head}</b> `}${t.say}</p><small>${w.name} <b>${Math.round(t.cur.temp)}°</b>${t.range && html`<span> · 최저 ${Math.round(t.min)}° / 최고 ${Math.round(t.max)}°</span>`}${t.pop != null && html` <span>· 비·눈 확률 ${t.pop}%</span>`}</small><small class="wx-src">${c.src === 'kma' ? `기상청 ${c.base.slice(8, 10)}시 발표${c.near ? ` · ${c.near} 기준` : ''}${c.keyBad ? ' · 내 인증키 확인 필요' : ''}` : c.keyBad ? '기상청 인증키 확인 필요 · 자료: MET Norway' : c.missed ? '기상청 연결 안 됨 · 자료: MET Norway' : '자료: MET Norway'}</small></div>${wxSetButton('설정')}</div>`;
+  return html`<div class="wx-row"><span class="wx-ic" aria-hidden="true">${t.icon}</span><div class="wx-say"><p>${t.head && html`<b>${t.head}</b> `}${t.say}</p><small>${w.name} <b>${Math.round(t.cur.temp)}°</b>${t.range && html`<span> · 최저 ${Math.round(t.min)}° / 최고 ${Math.round(t.max)}°</span>`}${t.pop != null && html` <span>· 비·눈 확률 ${t.pop}%</span>`}</small><small class="wx-src">${c.src === 'kma' ? `기상청 ${c.base.slice(8, 10)}시 발표${c.near ? ` · ${c.near} 기준` : ''}${c.keyBad ? ' · 내 인증키 확인 필요' : ''}` : c.keyBad ? '기상청 인증키 확인 필요 · 자료: MET Norway' : c.missed ? '기상청 연결 안 됨 · 자료: MET Norway' : '자료: MET Norway'}</small></div>${wxSetButton('설정')}</div>${weekView()}`;
 }
 function drawWeather() { if ($('hello-wx')) fill('hello-wx', weatherView()); }
+const wxNight = () => +kstNow().slice(11, 13) >= 18;
 function helloView() {
   const p = state.settings.adminId && personOf(state, state.settings.adminId), on = p && p.active ? p : null, [emoji, text] = cheerOf(today, Boolean(on && offKind(on, today) && !(state.days[today] && state.days[today].roster.some((e) => e.id === on.id))));
-  queueMicrotask(wxEnsure);
+  queueMicrotask(() => { wxEnsure(); weekEnsure(); });
   return html`<section class="panel hello" id="hello"><div class="hello-top"><span class="hello-em" aria-hidden="true">${emoji}</span><div><h2>안녕하세요${on ? `, ${on.name}님` : ''}!</h2><p>${text}</p></div></div><div id="hello-wx">${weatherView()}</div></section>`;
 }
 on('wx-retry', () => { wxUi.failAt = 0; wxEnsure(true); });
