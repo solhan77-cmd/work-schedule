@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; connect-src https://api.met.no https://apis.data.go.kr https://raw.githubusercontent.com https://identitytoolkit.googleapis.com https://jeongral3-13b02-default-rtdb.asia-southeast1.firebasedatabase.app https://securetoken.googleapis.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; connect-src https://api.met.no https://apis.data.go.kr https://raw.githubusercontent.com https://identitytoolkit.googleapis.com https://jeongral3-13b02-default-rtdb.asia-southeast1.firebasedatabase.app https://securetoken.googleapis.com">
 <meta name="referrer" content="no-referrer">
 <title>물류센터 통합근무관리</title>
 <link rel="icon" href="favicon.ico?v=3" sizes="16x16">
@@ -290,6 +290,10 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 .cc-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:46px;padding:0;border:1px solid transparent;border-radius:var(--r);background:none;color:var(--ink);font:inherit;font-variant-numeric:tabular-nums}.cc-day:hover{background:var(--soft)}.cc-day.today{border-color:var(--blue)}.cc-day.on{background:var(--blue-f)}.cc-day.on span{color:#fff}
 .cc-day i,.cc-key i{width:7px;height:7px;border-radius:50%}.cc-day .ok,.cc-key .ok{background:var(--ok)}.cc-day .left,.cc-key .left{background:var(--warn)}.cc-day .plan,.cc-key .plan{background:var(--ink3)}.cc-day.on i[class]:not([class=""]){box-shadow:0 0 0 2px var(--blue-f),0 0 0 3px #fff}.cc-key{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12.5px;color:var(--ink2)}.cc-key span{display:inline-flex;align-items:center;gap:5px}
 @media(max-width:640px){.ci-month .month-nav{order:0;width:auto;flex:1 1 230px}}
+/* 알림 설정 */
+.al-dev{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r)}.al-dev .field-msg{flex-basis:100%;margin:0}.al-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.al-row>div{flex:1;min-width:0}.al-row input{width:118px;min-height:38px}.al-sw{min-width:58px;white-space:nowrap}.al-sw.on{background:var(--blue-f);border-color:var(--blue-f);color:#fff}
+.al-others,.al-link{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.al-others p{display:flex;justify-content:space-between;margin:6px 0}.al-link .muted{margin:6px 0 10px}#al-when{margin:10px 0 0;font-size:13px}.lock-menu .ic{margin-right:4px}
+.al-sw.on:hover{background:var(--blue-f);color:#fff}.al-row input{width:130px}
 </style>
 <style id="print-page"></style>
 </head>
@@ -301,13 +305,15 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 29일 22:24";
+const BUILD = "12월 30일 21:12";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
  * ============================================================ */
 const APP_VERSION = '10.0.0';
-const SCHEMA_VERSION = 22;
+const SCHEMA_VERSION = 23;
+/** 알림: box는 요약을 올리는 칸의 열쇠, pub·priv는 보내는 쪽 서명 열쇠, subs는 받는 기기. 백업·공유 파일에는 넣지 않는다 */
+const blankAlert = () => ({ box: '', pub: '', priv: '', test: 0, chk: { on: true, time: '09:10' }, short: { on: true, time: '18:10' }, wx: { on: true, time: '18:10' }, ct: { on: true }, subs: {} });
 const WX_KEY_RE = /^[\w%+/=.-]{20,300}$/, inKorea = (lat, lon) => lat >= 32.5 && lat <= 39 && lon >= 124 && lon <= 132;            // 기존 프로그램의 저장 구조는 v9 (offline-staff-blank-v9)
 const BACKUP_FORMAT = 'logis-workforce-backup';
 const WARN_LIMIT = 3;
@@ -396,7 +402,7 @@ const emptyState = () => ({
   schemaVersion: SCHEMA_VERSION, rev: 0, updatedAt: null,
   people: [], days: {}, warnings: [], trash: [],
   notice: { body: DEFAULT_TEMPLATE, style: 0, group: 'type', personal: PERSONAL_TEMPLATE, smsPerson: SMS_DEFAULT.person, smsSwap: SMS_DEFAULT.swap, smsMore: [] },
-  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, punch: { in: '', out: '' }, weather: { name: '', lat: 0, lon: 0, key: '' }, pay: blankPay(), syncPersonal: false, parts: defaultParts() },
+  settings: { centerName: '물류센터', lastBackupAt: null, flowRatio: { shuttle: 1, car: 1 }, streak: { max: 6, fixed: false }, adminId: '', contractAlert: { days: [1, 0], time: '09:00' }, work: { start: '09:00', end: '18:00', min: 30 }, punch: { in: '', out: '' }, weather: { name: '', lat: 0, lon: 0, key: '' }, alert: blankAlert(), pay: blankPay(), syncPersonal: false, parts: defaultParts() },
   payroll: {},
 });
 const blankDay = () => ({ volume: null, chuteRaw: null, need: null, unavailable: [], roster: [], mode: 'auto', exceptions: [], offSnap: [], savedAt: null });
@@ -958,6 +964,11 @@ function sanitizeState(src) {
   if (isObj(src.settings)) st.settings.syncPersonal = src.settings.syncPersonal === true;
   st.payroll = cleanPayroll(src.payroll); if (isObj(src.settings)) st.settings.pay = cleanPaySettings(src.settings.pay);
   if (isObj(src.settings)) st.settings.work = cleanShift(src.settings.work) || st.settings.work;
+  if (isObj(src.settings) && isObj(src.settings.alert)) {
+    const a = src.settings.alert, t = st.settings.alert, key = (v, min, max) => typeof v === 'string' && /^[\w-]+$/.test(v) && v.length >= min && v.length <= max;
+    for (const k of ['chk', 'short', 'wx', 'ct']) if (isObj(a[k])) { t[k].on = a[k].on !== false; if (k !== 'ct' && isTime(a[k].time)) t[k].time = a[k].time; }
+    if (key(a.box, 40, 64) && key(a.pub, 80, 100) && key(a.priv, 40, 50)) { Object.assign(t, { box: a.box, pub: a.pub, priv: a.priv, test: Number.isFinite(a.test) ? a.test : 0 }); if (isObj(a.subs)) for (const [id, s] of Object.entries(a.subs).slice(0, 5)) if (/^[\w-]{1,40}$/.test(id) && isObj(s) && typeof s.e === 'string' && /^https:\/\/\S{1,900}$/.test(s.e) && key(s.p, 80, 100) && key(s.a, 16, 40)) t.subs[id] = { e: s.e, p: s.p, a: s.a, name: str(s.name, 10) || '기기' }; }
+  }
   if (isObj(src.settings) && isObj(src.settings.weather)) { const w = src.settings.weather, name = str(w.name, 20); if (name && Number.isFinite(w.lat) && Number.isFinite(w.lon) && inKorea(w.lat, w.lon)) st.settings.weather = { name, lat: w.lat, lon: w.lon, key: typeof w.key === 'string' && WX_KEY_RE.test(w.key) ? w.key : '' }; }
   if (isObj(src.settings) && isObj(src.settings.punch)) for (const f of ['in', 'out']) if (isTime(src.settings.punch[f])) st.settings.punch[f] = src.settings.punch[f];   // 비어 있으면 누른 시각
   if (isObj(src.settings) && isObj(src.settings.contractAlert)) { const a = src.settings.contractAlert; if (Array.isArray(a.days)) st.settings.contractAlert.days = CONTRACT_DAYS.filter((n) => a.days.includes(n)); if (isTime(a.time)) st.settings.contractAlert.time = a.time; }
@@ -1130,7 +1141,7 @@ const ICONS = {
   logo: 'M12 2 21 7v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10', dash: 'M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z', cal: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4', list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
   people: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2M16 3.2a4 4 0 0 1 0 7.6M22 21v-2a5 5 0 0 0-3.5-4.8', off: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9.5 13.5l5 5M14.5 13.5l-5 5', grid: 'M3 4h18v16H3zM3 9.3h18M3 14.6h18M9 4v16M15 4v16',
   warn: 'M12 3 2 20h20zM12 10v4M12 17h.01', stats: 'M4 20V10M10 20V4M16 20v-7M22 20H2', msg: 'M4 4h16v12H9l-5 4z', db: 'M12 8c4.4 0 8-1.1 8-2.5S16.400 3 12 3 4 4.100 4 5.500 7.600 8 12 8M4 5.500v13C4 19.900 7.600 21 12 21s8-1.100 8-2.500v-13M4 12c0 1.400 3.600 2.500 8 2.500s8-1.100 8-2.500', out: 'M12 3v12M7 10l5 5 5-5M4 17v4h16v-4',
-  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', menu: 'M4 6h16M4 12h16M4 18h16', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', check: 'M5 12l5 5 9-10',
+  bell: 'M6 9a6 6 0 1 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0', help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.9-1.1 1.8M12 16.5h.01', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', x: 'M6 6l12 12M18 6 6 18', undo: 'M8 5 4 9l4 4M4 9h10a6 6 0 0 1 0 12h-3', menu: 'M4 6h16M4 12h16M4 18h16', print: 'M7 9V3h10v6M7 17H4V9h16v8h-3M7 14h10v7H7z', copy: 'M9 9h11v11H9zM5 15H4V4h11v1', trash: 'M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6M14 11v6', check: 'M5 12l5 5 9-10',
 };
 const icon = (n) => new Safe(`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`);
 
@@ -1187,7 +1198,7 @@ function commit(label, change, { undo = true } = {}) {
 function undoLast() {
   const u = undoStack.pop();
   if (!u) return toast('되돌릴 작업이 없습니다');
-  const rev = state.rev; state = unpackState(JSON.parse(u.before)); state.rev = rev + 1; state.updatedAt = new Date().toISOString();
+  const rev = state.rev, al = state.settings.alert; state = unpackState(JSON.parse(u.before)); state.settings.alert = al; state.rev = rev + 1; state.updatedAt = new Date().toISOString();
   persist(); render(); refreshOpenDay(); syncAttUi();
   toast(`되돌림: ${u.label}`);
 }
@@ -1483,7 +1494,7 @@ function render() {
   const warnN = activePeople(state).filter((x) => isLocked(state, x.id)).length;
   fill('nav', html`<div class="brand">${icon('logo')}<div><b>${state.settings.centerName}</b><small>통합 근무관리</small></div><button type="button" class="icon-btn only-mobile nav-x" data-act="nav-toggle" aria-label="메뉴 닫기">${icon('x')}</button></div>
 ${NAV_GROUPS.map(([g, ids]) => html`<div class="nav-group"><span>${g}</span>${ids.map((id) => html`<button type="button" data-act="go" data-page="${id}" data-key="nav-${id}" class="${id === ui.page ? 'on' : ''}" ${id === ui.page ? new Safe('aria-current="page"') : ''}>${icon(PAGES[id].icon)}<span>${PAGES[id].title}</span>${id === 'warnings' && warnN > 0 && html`<em title="배정 제외 인원">${warnN}</em>`}${id === 'checkin' && attTodo() && html`<em title="오늘 출근 체크를 아직 안 했습니다">체크 전</em>`}</button>`)}</div>`)}
-<div class="nav-foot">${themePicker()}${lockMenu()}<small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small>${BUILD && html`<button type="button" class="ver" data-act="ver-tap" data-key="ver">버전 ${BUILD}</button>`}</div>`);
+<div class="nav-foot">${themePicker()}${lockMenu()}${alertMenu()}<small>${state.settings.lastBackupAt ? '마지막 백업 ' + todayKST(new Date(state.settings.lastBackupAt)) : '아직 백업한 적이 없어요'}</small><small>${syncOn() ? 'PC·휴대폰 연동을 쓰고 있습니다.' : '이 브라우저에만 저장되며 다른 기기와 동기화되지 않습니다.'}</small>${BUILD && html`<button type="button" class="ver" data-act="ver-tap" data-key="ver">버전 ${BUILD}</button>`}</div>`);
   fill('bottom-nav', html`${['dashboard', 'checkin', 'calendar', 'batch', 'people'].map((id) => html`<button type="button" data-act="go" data-page="${id}" class="${id === ui.page ? 'on' : ''} ${id === 'checkin' && attTodo() ? 'todo' : ''}">${icon(PAGES[id].icon)}<span>${{ dashboard: '대시보드', checkin: '출근 체크', calendar: '근무표', batch: '일괄 입력', people: '인원' }[id]}</span></button>`)}<button type="button" data-act="nav-toggle">${icon('menu')}<span>전체 메뉴</span></button>`);
   fill('topbar', html`<button type="button" class="icon-btn only-mobile" data-act="nav-toggle" aria-label="메뉴 열기">${icon('menu')}</button><h1>${p.title}</h1>${ui.page === 'checkin' ? dayNav() : p.month && monthNav()}
 <div class="top-right"><span id="save-slot">${saveStateView()}</span>${guideButton(ui.page)}<button type="button" class="btn" data-act="undo" ${undoStack.length ? '' : new Safe('disabled')} title="${undoStack.length ? undoStack[undoStack.length - 1].label : '되돌릴 작업 없음'}">${icon('undo')}<span class="hide-mobile">실행 취소</span></button></div>`);
@@ -3626,7 +3637,7 @@ on('sync-login', async (el) => {
 document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && e.target.closest && e.target.closest('.sync-form')) { e.preventDefault(); document.querySelector('[data-key="sync-login"]').click(); } });
 on('sync-logout', async () => {
   const m = syncMeta(); if (!(await ask('이 기기 연동 끄기', `이 기기에 있는 내용은 그대로 남고, 앞으로 바꾼 내용은 다른 기기에 나타나지 않습니다.${m.dirty ? '\n아직 올리지 못한 변경이 있습니다.' : ''}`, [{ label: '연동 끄기', value: true, kind: 'danger' }]))) return;
-  syncForget(); render(); toast('이 기기의 연동을 껐습니다');
+  alertDrop(); syncForget(); render(); toast('이 기기의 연동을 껐습니다');
 });
 
 /* ============================================================
@@ -4077,6 +4088,95 @@ on('wx-save', () => {
   if (JSON.stringify(v) !== JSON.stringify(state.settings.weather) && !commit('날씨 설정', (st) => { st.settings.weather = v; })) return;
   closeModal('wx', true); wxUi.failAt = 0; render(); toast(v.name ? `${v.name} 날씨를 보여 드립니다` : '날씨를 껐습니다', 'ok');
 });
+
+/* ============================================================
+ * 아이폰·PC 알림 (웹 푸시). 연동 중일 때만 쓴다.
+ * - 앱은 날짜별 인원수·계약 만료 인원수만 담은 요약을 연동 서버의 별도 칸(alerts/긴 열쇠)에 올린다. 이름과 기록은 넣지 않는다.
+ * - 깃허브가 10분마다 그 요약을 읽고, 정한 시각이 지났고 알릴 것이 있을 때만 보낸다(alerts/send.mjs).
+ * ============================================================ */
+const ALERT_DEV = BASE_KEY + ':alert-dev', ALERT_SENT = BASE_KEY + ':alert-sent';
+const ALERT_ITEMS = [['chk', '출근 체크', '그 시각까지 안 끝났을 때'], ['short', '내일 인원 부족', '내일 필요 인원보다 적을 때'], ['wx', '내일 날씨', '비·눈, 강추위, 폭염일 때'], ['ct', '근로계약 만료', '']];
+const alertUi = { err: '', reg: null, keys: null, busy: false };
+const alertDev = () => { let id = safeStorage.get(ALERT_DEV); if (!id) { id = newId('v'); writeStorage(ALERT_DEV, id); } return id; };
+const alertMine = () => state.settings.alert.subs[alertDev()];
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unUrl64 = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+const canPush = () => Boolean(SYNC && location.protocol !== 'file:' && navigator.serviceWorker && window.PushManager && window.Notification);
+
+/** 올릴 요약: 날짜별 [배정, 체크 남음, 부족]과 만료일별 인원수 */
+function alertData() {
+  const a = state.settings.alert, days = {}, ends = {}, from = addDays(today, -1), to = addDays(today, 40);
+  for (const [k, d] of Object.entries(state.days)) if (k >= from && k <= to && (d.roster.length || d.need)) days[k] = [d.roster.length, d.roster.filter((e) => !e.att).length, Math.max(0, (d.need || 0) - d.roster.filter((e) => e.att !== 'absent').length)];
+  for (const p of activePeople(state)) if (p.contractEnd >= from && p.contractEnd <= addDays(today, 60)) ends[p.contractEnd] = (ends[p.contractEnd] || 0) + 1;
+  const w = state.settings.weather, t = (k) => (a[k].on ? a[k].time : ''), c = state.settings.contractAlert;
+  return JSON.stringify({ v: 1, pub: a.pub, priv: a.priv, test: a.test, subs: Object.values(a.subs).map(({ e, p, a: s }) => ({ e, p, a: s })), on: { chk: t('chk'), short: t('short'), wx: t('wx'), ct: a.ct.on ? c.time : '' }, ctDays: c.days, place: wxOn() ? wxNear(w) : '', days, ends });
+}
+/** 연동이 끝난 뒤 요약이 달라졌으면 올린다. 여러 기기가 올려도 연동 번호가 낮은 옛 내용은 서버가 거절한다 */
+async function pushAlerts() {
+  const m = syncMeta(), a = state.settings.alert; if (!syncOn() || !m || m.dirty || m.first || !a.box || alertUi.busy) return;
+  const data = alertData(), mark = m.uid + a.box + data; if (safeStorage.get(ALERT_SENT) === mark) return;
+  alertUi.busy = true; let err = '';
+  try {
+    const token = await syncToken(m), url = `${SYNC.db.replace(/\/+$/, '')}/alerts/${a.box}.json?auth=${encodeURIComponent(token)}${SYNC.ns ? '&ns=' + SYNC.ns : ''}`;
+    await syncFetch(url, { method: 'PUT', body: JSON.stringify({ uid: m.uid, rev: m.rev, data }) }); writeStorage(ALERT_SENT, mark);
+  } catch (e) { err = e.status === 401 || e.status === 403 ? 'rules' : 'net'; } finally { alertUi.busy = false; }
+  if (alertUi.err !== err) { alertUi.err = err; drawAlerts(); }
+}
+
+/* ---------- 이 기기 등록 ---------- */
+async function alertReg() { if (!alertUi.reg) { await navigator.serviceWorker.register('sw.js'); alertUi.reg = await navigator.serviceWorker.ready; } return alertUi.reg; }
+async function alertKeys() {
+  const a = state.settings.alert; if (a.priv) return { box: a.box, pub: a.pub, priv: a.priv }; if (alertUi.keys) return alertUi.keys;
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']), priv = (await crypto.subtle.exportKey('jwk', k.privateKey)).d, pub = b64url(await crypto.subtle.exportKey('raw', k.publicKey));
+  return (alertUi.keys = { box: b64url(crypto.getRandomValues(new Uint8Array(33))), pub, priv });
+}
+const subOf = (s) => { const j = s.toJSON(); return { e: j.endpoint, p: j.keys.p256dh, a: j.keys.auth, name: /iPhone/.test(navigator.userAgent) ? '아이폰' : /iPad/.test(navigator.userAgent) ? '아이패드' : /Android/.test(navigator.userAgent) ? '안드로이드' : 'PC' }; };
+async function alertSubscribe(keys) {
+  const reg = await alertReg(); let s = await reg.pushManager.getSubscription();
+  if (s && s.options && s.options.applicationServerKey && b64url(s.options.applicationServerKey) !== keys.pub) { await s.unsubscribe(); s = null; }
+  return subOf(s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unUrl64(keys.pub) }));
+}
+on('al-on', async (el) => {
+  const msg = (t) => { if ($('al-msg')) $('al-msg').textContent = t; el.disabled = false; }; el.disabled = true;
+  try {
+    const keys = await alertKeys(); if ((await Notification.requestPermission()) !== 'granted') { msg('알림이 막혀 있습니다. 아이폰 설정 → 알림 → 출결관리에서 허용한 뒤 다시 누르세요.'); return; }
+    const sub = await alertSubscribe(keys), id = alertDev(), cur = state.settings.alert; if (cur.priv && cur.pub !== keys.pub) { msg('다른 기기에서 방금 켰습니다. 한 번 더 눌러 주세요.'); return; }
+    if (Object.keys(cur.subs).filter((k) => k !== id).length >= 5) { msg('알림은 기기 5대까지 받을 수 있습니다.'); return; }
+    if (commit('알림 켜기', (st) => { Object.assign(st.settings.alert, keys, { test: Date.now() }); st.settings.alert.subs[id] = sub; }, { undo: false })) toast('이 기기에서 알림을 받습니다', 'ok');
+  } catch (e) { console.warn('알림 등록 실패', e.name); msg('알림을 켜지 못했습니다. 앱을 완전히 닫았다가 다시 열어 시도해 주세요.'); return; }
+  drawAlerts();
+});
+async function alertDrop() { try { const r = canPush() && await navigator.serviceWorker.getRegistration(), s = r && r.pushManager && await r.pushManager.getSubscription(); if (s) await s.unsubscribe(); } catch { /* 이미 없음 */ } }
+on('al-off', async () => { await alertDrop(); const id = alertDev(); if (commit('알림 끄기', (st) => { delete st.settings.alert.subs[id]; }, { undo: false })) toast('이 기기의 알림을 껐습니다'); drawAlerts(); });
+on('al-del', (el) => { if (commit('기기 알림 빼기', (st) => { delete st.settings.alert.subs[el.dataset.id]; }, { undo: false })) drawAlerts(); });
+on('al-item', (el) => { const k = el.dataset.k; commit('알림 설정', (st) => { st.settings.alert[k].on = !st.settings.alert[k].on; }, { undo: false }); drawAlerts(); });
+onInput('al-time', (el) => { const k = el.dataset.k, v = el.value; if (!isTime(v) || v === state.settings.alert[k].time) return; commit('알림 시각', (st) => { st.settings.alert[k].time = v; }, { undo: false }); $('al-when').textContent = `${timeText(v)}으로 저장했습니다.`; });
+on('al-test', () => { if (commit('시험 알림', (st) => { st.settings.alert.test = Date.now(); }, { undo: false })) toast('10~30분 안에 시험 알림이 옵니다', 'ok'); });
+on('al-copy', async () => { toast((await copyText(state.settings.alert.box)) ? '열쇠를 복사했습니다. 깃허브에만 붙여 넣으세요' : '자동 복사가 막혀 있어요', 'ok'); });
+on('al-ct', async () => { await closeModal('alerts', true); openContracts(); });
+on('al-wx', async () => { await closeModal('alerts', true); go('dashboard'); document.querySelector('[data-key=wx-open]').click(); });
+
+/* ---------- 화면 ---------- */
+const alertMenu = () => syncOn() && html`<div class="lock-menu"><button type="button" class="btn small" data-act="al-open" data-key="al-open">${icon('bell')}알림 설정</button></div>`;
+on('al-open', () => { document.body.classList.remove('nav-open'); openModal({ id: 'alerts', title: '알림 설정', body: '', foot: html`<button type="button" class="btn" data-act="modal-close">닫기</button>` }); drawAlerts(); if (canPush()) { alertReg().catch(() => {}); alertKeys().catch(() => {}); } });
+function drawAlerts() {
+  if (!$('alerts-body')) return; const a = state.settings.alert, mine = alertMine(), others = Object.entries(a.subs).filter(([k]) => k !== alertDev()), any = Object.keys(a.subs).length > 0, c = state.settings.contractAlert, ios = /iPhone|iPad/.test(navigator.userAgent);
+  const sub = (k, l) => (k === 'ct' ? html`${c.days.length ? `${c.days.map(alertDayLabel).join(', ')} ${timeText(c.time)}` : '알릴 날을 안 골랐습니다'} <button type="button" class="link" data-act="al-ct" data-key="al-ct">바꾸기</button>` : k === 'wx' && !wxOn() ? html`날씨 지역을 먼저 골라야 합니다 <button type="button" class="link" data-act="al-wx" data-key="al-wx">지역 고르기</button>` : l);
+  fill('alerts-body', html`<section class="al-dev"><div><b>${mine ? '이 기기에서 받는 중' : '이 기기는 꺼져 있음'}</b><small class="subl">앱을 닫아 두어도 잠금 화면에 뜹니다.</small></div>${!canPush() ? html`<p class="field-msg">${ios ? '홈 화면에 추가한 출결관리 아이콘으로 열어야 켤 수 있습니다.' : '이 브라우저는 알림을 쓸 수 없습니다.'}</p>` : mine ? html`<button type="button" class="btn" data-act="al-off" data-key="al-off">끄기</button>` : html`<button type="button" class="btn primary" data-act="al-on" data-key="al-on">알림 켜기</button>`}</section><p class="field-msg" id="al-msg" role="alert"></p>
+<div class="al-list">${ALERT_ITEMS.map(([k, n, l]) => html`<div class="al-row"><div><b>${n}</b><small class="subl">${sub(k, l)}</small></div>${k !== 'ct' && html`<input type="time" value="${a[k].time}" data-change="al-time" data-k="${k}" data-key="al-t-${k}" aria-label="${n} 알림 시각" ${a[k].on ? '' : new Safe('disabled')}>`}<button type="button" class="btn small al-sw ${a[k].on ? 'on' : ''}" data-act="al-item" data-k="${k}" data-key="al-i-${k}" aria-pressed="${String(a[k].on)}" aria-label="${n} 알림">${a[k].on ? '켜짐' : '꺼짐'}</button></div>`)}</div>
+<p class="muted" id="al-when" aria-live="polite">정한 시각보다 몇 분에서 몇십 분 늦을 수 있습니다. 직원 이름은 알림에 나오지 않습니다.</p>
+${others.length > 0 && html`<div class="al-others"><b>알림 받는 다른 기기</b>${others.map(([k, s]) => html`<p><span>${s.name}</span><button type="button" class="link" data-act="al-del" data-id="${k}" data-key="al-d-${k}">빼기</button></p>`)}</div>`}
+${any && html`<section class="al-link"><b>깃허브 연결 (처음 한 번)</b>${alertUi.err === 'rules' ? html`<p class="field-msg">Firebase 규칙을 아직 바꾸지 않아 알림 자료를 올리지 못했습니다. 규칙을 바꾼 뒤 이 창을 다시 여세요.</p>` : alertUi.err ? html`<p class="field-msg">인터넷이 끊겨 알림 자료를 올리지 못했습니다. 연결되면 다시 올립니다.</p>` : ''}<p class="muted">열쇠를 복사해 저장소 비밀값 <b>ALERT_KEY</b>에 넣습니다. 이 열쇠로는 인원수만 볼 수 있지만, 다른 사람에게 보내지 마세요.</p><div class="row"><button type="button" class="btn" data-act="al-copy" data-key="al-copy">열쇠 복사</button><button type="button" class="btn" data-act="al-test" data-key="al-test">시험 알림 받기</button></div></section>`}`);
+}
+/** 앱을 열 때마다 이 기기의 주소가 바뀌었는지 보고, 바뀌었으면 고쳐 저장한다 */
+async function alertCheck() {
+  if (!syncOn() || !canPush() || !alertMine() || Notification.permission !== 'granted') return;
+  try { const s = await alertSubscribe(state.settings.alert), id = alertDev(), o = alertMine(); if (o && (o.e !== s.e || o.p !== s.p || o.a !== s.a) && syncIdle()) commit('알림 주소 갱신', (st) => { st.settings.alert.subs[id] = s; }, { undo: false }); } catch { /* 다음에 다시 */ }
+}
+function startAlerts() {
+  if (!SYNC) return; setInterval(pushAlerts, 3000); if (!canPush()) return; setTimeout(alertCheck, 4000);
+  navigator.serviceWorker.addEventListener('message', (e) => { const p = e.data && e.data.go; if (PAGES[p] && syncIdle()) go(p); });
+}
 
 /* ============================================================
  * 화면 가이드 (말풍선). 화면·창마다 [대상, 제목, 설명] 목록을 순서대로 보여 준다.
@@ -4652,7 +4752,7 @@ ${old.length > 0 && html`<h3 class="sub">이 브라우저에 남아 있는 기�
 <div class="row end">${!demoMode && html`<button type="button" class="btn" data-act="demo-enter">예시 데이터 체험</button>`}<button type="button" class="btn danger-text" data-act="wipe">${demoMode ? '예시 데이터 다시 만들기' : '전체 데이터 초기화'}</button></div></section></div>`;
 }
 /** 날씨 인증키는 파일로 내보내지 않는다 */
-const noWeatherKey = (b) => { b.data.settings.weather.key = ''; return b; };
+const noWeatherKey = (b) => { b.data.settings.weather.key = ''; b.data.settings.alert = blankAlert(); return b; };
 on('backup-now', (el) => {
   const personal = el.dataset.personal === '1' || ($('bk-personal') ? $('bk-personal').checked : true), now = new Date().toISOString();
   download(`근무표백업${demoMode ? '-예시' : ''}-${today}${personal ? '-개인정보포함' : ''}.json`, JSON.stringify(noWeatherKey(makeBackup(state, personal, now)), null, 1), 'application/json');
@@ -4671,7 +4771,7 @@ async function restoreText(text, name) {
   }
   if (blocked) { writeStorage(BASE_KEY + ':damaged:' + new Date().toISOString(), blocked.raw); blocked = null; }
   resetDrafts();
-  const ok = commit('백업 복원', () => { const rev = state.rev, w = state.settings.weather; if (!s.settings.weather.name) s.settings.weather = { ...w }; else if (!s.settings.weather.key) s.settings.weather.key = w.key; state = s; state.rev = rev; });
+  const ok = commit('백업 복원', () => { const rev = state.rev, w = state.settings.weather; s.settings.alert = state.settings.alert; if (!s.settings.weather.name) s.settings.weather = { ...w }; else if (!s.settings.weather.key) s.settings.weather.key = w.key; state = s; state.rev = rev; });
   bootNotice = null; go('dashboard'); if (ok) toast('복원했습니다', 'ok');
   return true;
 }
@@ -4748,7 +4848,7 @@ on('share-view', () => {
 on('share-app', async () => {
   const personal = $('sh-personal').checked;
   if (!(await ask('프로그램 파일 만들기', personal ? '전화번호, 생년월일, 성별, 경고 사유와 메모, 지각·결근, 출퇴근 시각, 월급까지 모든 데이터가 암호화 없이 파일에 들어갑니다. 받는 사람을 꼭 확인하세요.' : '연락처·생년월일·성별·계약일과 경고, 지각·결근, 출퇴근 시각과 잔업, 월급 기록을 뺀 데이터를 담습니다. 경고 기록이 빠지므로 받은 파일에서는 경고 3회 이상 직원도 자동 배정될 수 있습니다.', [{ label: '파일 만들기', value: true, kind: personal ? 'danger' : 'primary' }]))) return;
-  const data = clone(state); data.trash = []; data.settings.weather = { name: '', lat: 0, lon: 0, key: '' };
+  const data = clone(state); data.trash = []; data.settings.weather = { name: '', lat: 0, lon: 0, key: '' }; data.settings.alert = blankAlert();
   if (!personal) { stripPersonal(data); stripPay(data); for (const p of data.people) { p.contractStart = ''; p.contractEnd = ''; } data.warnings = []; for (const d of Object.values(data.days)) { d.exceptions = []; d.roster = workers(d); delete d.shift; d.roster.forEach((e) => { for (const f of ['ex', 'att', 'in', 'out', 'ot', 'wait']) delete e[f]; }); } }
   const payload = JSON.stringify({ uid: newId('s'), data }).replace(/[<>&\u2028\u2029]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
   download(`물류센터_통합근무관리_${today}${personal ? '_개인정보포함' : ''}.html`, appSource(payload), 'text/html;charset=utf-8'); toast('프로그램 파일을 저장했습니다', 'ok');
@@ -4765,7 +4865,7 @@ function appSource(payload) {
 function start() {
   const h = location.hash.slice(1); if (PAGES[h]) ui.page = h;
   $('file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (!f) return; if (f.size > 50 * 1024 * 1024) { tell('파일이 너무 큽니다', '이 프로그램의 백업 파일이 맞는지 확인하세요.'); return; } let text = ''; try { text = await f.text(); } catch { text = ''; } restoreText(text, f.name); });
-  startLock(); bindEvents(); loadState(); render(); startSync(); startContracts();
+  startLock(); bindEvents(); loadState(); render(); startSync(); startContracts(); startAlerts();
 }
 start();
 

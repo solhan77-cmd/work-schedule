@@ -64,6 +64,7 @@ const alertRule = (st) => { const a = st.settings.contractAlert || {}; return { 
 const ahead = (n) => (n === 0 ? "오늘" : n === 1 ? "내일" : n + "일 뒤");
 async function setAlarms(st) {
   await clearAlarms();
+  const app = st.settings.alert; if (app && app.ct && app.ct.on && Object.keys(app.subs || {}).length) return 0;      // 출결관리 앱이 직접 알리면 두 번 울리지 않게 쉰다
   const rule = alertRule(st), by = {}, add = (at, kind, name) => { const when = new Date(at + "T" + rule.time + ":00+09:00"); if (when > new Date() && at <= day(45)) { const k = at + kind; (by[k] = by[k] || { when, kind, names: [] }).names.push(name); } };
   for (const p of st.people) if (p.active && p.contractEnd) for (const n of rule.days) add(new Date(Date.parse(p.contractEnd) - n * 86400e3).toISOString().slice(0, 10), ahead(n), p.name);
   for (const k of Object.keys(by).sort().slice(0, 40)) {

@@ -1,0 +1,40 @@
+name: 앱 알림 보내기
+
+# 10분마다 확인해서 정해 둔 시각이 지났고 알릴 것이 있을 때만 보낸다. 깃허브가 바쁘면 조금 늦을 수 있다.
+on:
+  schedule:
+    - cron: '3-59/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write    # 저장소에 변화가 없어도 예약 실행이 꺼지지 않게 한다
+
+concurrency:
+  group: alerts
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: sent.json
+          key: alerts-${{ github.run_id }}
+          restore-keys: alerts-
+      - name: 확인하고 보내기
+        id: send
+        env:
+          ALERT_KEY: ${{ secrets.ALERT_KEY }}
+        run: node alerts/send.mjs sent.json
+      - uses: actions/cache/save@v4
+        if: steps.send.outputs.changed == '1'
+        with:
+          path: sent.json
+          key: alerts-${{ github.run_id }}
+      - name: 예약 실행 유지
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/alerts.yml/enable" || true
+        env:
+          GH_TOKEN: ${{ github.token }}
