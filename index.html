@@ -295,6 +295,8 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 .al-others,.al-link{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.al-others p{display:flex;justify-content:space-between;margin:6px 0}.al-link .muted{margin:6px 0 10px}#al-when{margin:10px 0 0;font-size:13px}
 .al-sw.on:hover{background:var(--blue-f);color:#fff}.al-row input{width:130px}
 .al-menu{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;margin:0 0 8px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--card);color:var(--ink);font:inherit;font-weight:600;text-align:left}.al-menu small{margin-left:auto;font-weight:400;color:var(--ink3)}.al-menu .ic{flex:none}.al-hint{margin-bottom:12px}
+.sheet .wkn{white-space:nowrap}.ahead{color:var(--blue);font-weight:600}.sheet small.ahead{display:block;font-size:12px}.sheet-opt{flex-wrap:wrap;gap:4px 16px}
+@media print{.pr .ahead,.pr td.ahead{color:#1f5fd0;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 </style>
 <style id="print-page"></style>
 </head>
@@ -306,7 +308,7 @@ html:is(.locked,.veil) body>*:not(.lock-screen){opacity:0!important;pointer-even
 <script id="app-script">
 'use strict';
 (() => {
-const BUILD = "12월 30일 22:01";
+const BUILD = "12월 30일 22:39";
 const HEAD_HTML = [...document.head.querySelectorAll('meta,title')].map((x) => x.outerHTML).join('\n'), BODY_HTML = document.getElementById('root').outerHTML;
 /* ============================================================
  * 1. 핵심 로직 (화면과 무관한 순수 함수)
@@ -634,17 +636,23 @@ function monthSummary(st, ym, today) {
 }
 
 /* ---------- 개인별 통계 ---------- */
-/** 월말 집계: 오늘까지 실제로 배정된 날만. 지각은 출근에 포함, 결근은 제외 */
-function monthSheet(st, ym, today) {
+/** 월말 집계: 오늘까지 실제로 배정된 날만. 지각은 출근에 포함, 결근은 제외.
+ *  withPlan이면 내일부터 배정된 날을 plan에 따로 담는다. 출근·잔업 숫자에는 절대 섞지 않는다 */
+function monthSheet(st, ym, today, withPlan = false) {
   const dates = Object.keys(st.days).filter((k) => k.startsWith(ym) && k <= today && st.days[k].roster.length).sort(), rows = new Map(), last = monthDates(ym).filter((k) => k <= today).pop() || '';
-  for (const k of dates) for (const e of st.days[k].roster) {
+  const rowOf = (e) => {
     const key = e.id || 'name:' + e.name, p = e.id && personOf(st, e.id);
-    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, work: 0, late: 0, absent: 0, ot: 0, otMin: 0, marks: {}, ots: {} });
-    const r = rows.get(key); if (r.marks[k]) continue;
+    if (!rows.has(key)) rows.set(key, { key, name: p ? p.name : e.name, type: p ? p.type : e.type, work: 0, late: 0, absent: 0, ot: 0, otMin: 0, marks: {}, ots: {}, plan: [] });
+    return rows.get(key);
+  };
+  const planDates = withPlan ? Object.keys(st.days).filter((k) => k.startsWith(ym) && k > today && st.days[k].roster.length).sort() : [];
+  for (const k of planDates) for (const e of st.days[k].roster) { const r = rowOf(e); if (!r.plan.includes(k)) r.plan.push(k); }
+  for (const k of dates) for (const e of st.days[k].roster) {
+    const r = rowOf(e); if (r.marks[k]) continue;
     r.marks[k] = e.att || 'ok'; if (e.att === 'absent') r.absent++; else { r.work++; if (e.att === 'late') r.late++; if (e.ot) { r.ot++; r.otMin += e.ot; r.ots[k] = e.ot; } }
   }
   const at = (t) => { const i = TYPE_IDS.indexOf(t); return i < 0 ? 9 : i; };
-  return { ym, dates, until: last, unchecked: dates.filter((k) => !hasAtt(st.days[k])), rows: [...rows.values()].sort((a, b) => at(a.type) - at(b.type) || a.name.localeCompare(b.name, 'ko')) };
+  return { ym, dates, planDates, until: last, unchecked: dates.filter((k) => !hasAtt(st.days[k])), rows: [...rows.values()].sort((a, b) => at(a.type) - at(b.type) || a.name.localeCompare(b.name, 'ko')) };
 }
 /** 필요 인원 추천: 물량이 ±25% 안인 지난 날 중 가까운 7일의 1인당 물량(중앙값)으로 계산 */
 function suggestNeed(st, { volume, chuteRaw }, today) {
@@ -3105,7 +3113,7 @@ function drawPhonePrint() {
   const how = pc ? html`<b>인쇄</b>를 누르면 프린터로 바로 뽑고, <b>${image ? '이미지' : 'PDF'} 저장</b>을 누르면 파일로 받아 카카오톡 등으로 보낼 수 있습니다.` : image
     ? (share ? html`<b>공유·사진 저장</b>을 누르고 목록에서 <b>이미지 저장</b>을 고르면 사진 앱에 들어갑니다. 카카오톡으로 바로 보낼 수도 있습니다.` : html`<b>이미지 저장</b>을 누르면 쪽마다 한 장씩 저장됩니다.`)
     : (share ? html`<b>인쇄·공유</b>를 누른 뒤 목록에서 <b>프린트</b>를 고르세요. 카카오톡으로 보내거나 파일에 저장할 수도 있습니다.` : html`<b>PDF 저장</b>을 누른 뒤 저장한 파일을 열어 인쇄하세요.`);
-  fill('print-body', html`${slip && html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="slip-step" data-n="-1" data-key="slip-prev" aria-label="이전 사람" ${slip.at ? '' : new Safe('disabled')}>${icon('left')}</button><span class="slip-who"><b>${slip.name}</b> <span class="muted">${slip.at + 1} / ${slip.n}명</span></span><button type="button" class="icon-btn" data-act="slip-step" data-n="1" data-key="slip-next" aria-label="다음 사람" ${slip.at < slip.n - 1 ? '' : new Safe('disabled')}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="slip-att" data-change="slip-att" ${sheet.att ? new Safe('checked') : ''}>지각·결근 포함</label></div>${slip.noTime.length > 0 && html`<div class="hint info sheet-un" id="slip-time"><span><b>출퇴근 시각이 없는 날 ${slip.noTime.length}일</b> 날짜를 눌러 시각을 넣으면 내역서에 나옵니다.</span><div class="chips">${slip.noTime.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sl-t-${k}">${+k.slice(8)}일</button>`)}</div></div>`}`}<div class="print-kind">${seg('print-kind', [['pdf', 'PDF'], ['img', `이미지 ${pages.length}장`]], kind, '파일 형식')}</div><p class="help">${how}</p><div class="print-pages">${pages.map((p, i) => html`<figure><img src="${image ? p.img : p.src}" alt="${name} ${i + 1}쪽"><figcaption>${i + 1} / ${pages.length}쪽</figcaption></figure>`)}</div>`);
+  fill('print-body', html`${slip && html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="slip-step" data-n="-1" data-key="slip-prev" aria-label="이전 사람" ${slip.at ? '' : new Safe('disabled')}>${icon('left')}</button><span class="slip-who"><b>${slip.name}</b> <span class="muted">${slip.at + 1} / ${slip.n}명</span></span><button type="button" class="icon-btn" data-act="slip-step" data-n="1" data-key="slip-next" aria-label="다음 사람" ${slip.at < slip.n - 1 ? '' : new Safe('disabled')}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="slip-plan" data-change="slip-plan" ${sheet.plan ? new Safe('checked') : ''}>예정일 표시</label><label class="check"><input type="checkbox" id="slip-att" data-change="slip-att" ${sheet.att ? new Safe('checked') : ''}>지각·결근 포함</label></div>${slip.noTime.length > 0 && html`<div class="hint info sheet-un" id="slip-time"><span><b>출퇴근 시각이 없는 날 ${slip.noTime.length}일</b> 날짜를 눌러 시각을 넣으면 내역서에 나옵니다.</span><div class="chips">${slip.noTime.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sl-t-${k}">${+k.slice(8)}일</button>`)}</div></div>`}`}<div class="print-kind">${seg('print-kind', [['pdf', 'PDF'], ['img', `이미지 ${pages.length}장`]], kind, '파일 형식')}</div><p class="help">${how}</p><div class="print-pages">${pages.map((p, i) => html`<figure><img src="${image ? p.img : p.src}" alt="${name} ${i + 1}쪽"><figcaption>${i + 1} / ${pages.length}쪽</figcaption></figure>`)}</div>`);
   fill('print-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${pc && html`<button type="button" class="btn" data-act="print-now" data-key="print-now">${icon('print')}인쇄</button>`}<button type="button" class="btn ${share ? '' : 'primary'}" data-act="print-save" data-key="print-save">${image ? '이미지 저장' : 'PDF 저장'}</button>${share && html`<button type="button" class="btn primary" data-act="print-share" data-key="print-share">${icon(image || pc ? 'out' : 'print')}${pc ? '공유' : image ? '공유·사진 저장' : '인쇄·공유'}</button>`}`);
 }
 on('print-now', () => printDoc(printJob.content, printJob.landscape));
@@ -3283,57 +3291,66 @@ function writeTimes(st, ui0) {
 }
 
 /* ============================================================
- * 월말 근무 집계표: 오늘까지의 실제 근무만 센다 (앞으로의 배정은 제외)
+ * 월말 근무 집계표: 출근·잔업은 오늘까지의 실제 근무만 센다. 앞으로 배정된 날은 고르면 파란색 '예정'으로 따로 보여 준다
  * ============================================================ */
 let sheet = null;
 const nextMonth = (ym, n) => { const t = new Date(ym + '-01T00:00:00Z'); t.setUTCMonth(t.getUTCMonth() + n); return t.toISOString().slice(0, 7); };
+const SHEET_PLAN = BASE_KEY + ':sheet-plan';
+const newSheet = () => ({ ym: ui.month, att: true, plan: safeStorage.get(SHEET_PLAN) !== '0' });
+/** 볼 수 있는 마지막 달: 예정을 켜면 배정해 둔 마지막 달까지 */
+const sheetMax = () => { const now = today.slice(0, 7); return sheet.plan ? Object.keys(state.days).reduce((m, k) => (state.days[k].roster.length && k.slice(0, 7) > m ? k.slice(0, 7) : m), now) : now; };
+function setSheetPlan(on) { sheet.plan = on; writeStorage(SHEET_PLAN, on ? '1' : '0'); if (sheet.ym > sheetMax()) sheet.ym = sheetMax(); }
+onInput('sheet-plan', (el) => { setSheetPlan(el.checked); drawSheet(); });
+const planDays = (x) => x.plan.map((k) => +k.slice(8)).join(', ');
 on('sheet-open', () => {
-  sheet = { ym: ui.month > today.slice(0, 7) ? today.slice(0, 7) : ui.month, att: true };
+  sheet = newSheet(); if (sheet.ym > sheetMax()) sheet.ym = sheetMax();
   openModal({ id: 'sheet', title: '월말 근무 집계표', size: 'wide', body: '', foot: '', onClose: () => { sheet = null; } });
   drawSheet();
 });
 function drawSheet() {
-  const r = monthSheet(state, sheet.ym, today), a = sheet.att, sum = (f) => r.rows.reduce((n, x) => n + x[f], 0);
-  fill('sheet-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="sheet-step" data-n="-1" data-key="sh-prev" aria-label="이전 달">${icon('left')}</button><b id="sheet-month">${monthLabel(sheet.ym)}</b><button type="button" class="icon-btn" data-act="sheet-step" data-n="1" data-key="sh-next" aria-label="다음 달" ${sheet.ym >= today.slice(0, 7) ? new Safe('disabled') : ''}>${icon('right')}</button></div><label class="check"><input type="checkbox" id="sheet-att" data-change="sheet-att" ${a ? new Safe('checked') : ''}>지각·결근 포함</label></div>
-<p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다. 퇴근 시각을 넣지 않은 날은 잔업이 없는 것으로 계산합니다.` : '이 달은 아직 시작하지 않았습니다.'}</p>
+  const r = sheetNow(), a = sheet.att, pl = sheet.plan, sum = (f) => r.rows.reduce((n, x) => n + x[f], 0);
+  fill('sheet-body', html`<div class="toolbar sheet-bar"><div class="row"><button type="button" class="icon-btn" data-act="sheet-step" data-n="-1" data-key="sh-prev" aria-label="이전 달">${icon('left')}</button><b id="sheet-month">${monthLabel(sheet.ym)}</b><button type="button" class="icon-btn" data-act="sheet-step" data-n="1" data-key="sh-next" aria-label="다음 달" ${sheet.ym >= sheetMax() ? new Safe('disabled') : ''}>${icon('right')}</button></div><div class="row sheet-opt"><label class="check"><input type="checkbox" id="sheet-plan" data-change="sheet-plan" ${pl ? new Safe('checked') : ''}><span>앞으로 배정된 날 <b class="ahead">파란색</b>으로 표시</span></label><label class="check"><input type="checkbox" id="sheet-att" data-change="sheet-att" ${a ? new Safe('checked') : ''}>지각·결근 포함</label></div></div>
+<p class="help">${r.until ? html`<b>${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지</b> 근무한 날만 셉니다. 지각한 날은 출근에 들어가고 결근한 날은 빠집니다. 퇴근 시각을 넣지 않은 날은 잔업이 없는 것으로 계산합니다.` : '이 달은 아직 시작하지 않았습니다.'}${r.planDates.length > 0 && html` <span class="ahead">파란색</span>은 배정만 된 날이라 출근 일수와 월급에 넣지 않습니다.`}</p>
 ${r.unchecked.length > 0 && html`<div class="hint warn sheet-un"><span><b>출근 체크 안 한 날 ${r.unchecked.length}일</b> 배정된 사람 모두 출근으로 계산했습니다. 날짜를 눌러 확인하세요.</span><div class="chips">${r.unchecked.map((k) => html`<button type="button" class="chip" data-act="att-open" data-date="${k}" data-key="sh-un-${k}">${+k.slice(8)}일</button>`)}</div></div>`}
-${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th><th class="n">잔업</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th><th></th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><b>${x.work}일</b></td><td class="n ot-text" data-l="잔업">${x.ot ? `${x.ot}일 · ${durText(x.otMin)}` : '—'}</td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${sheetDates(x)}</td><td class="act"><button type="button" class="btn small" data-act="slip-open" data-id="${x.key}" data-key="slip-${x.key}" aria-label="${x.name} 개인 내역서">내역서</button></td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><b>${sum('work')}일</b></td><td class="n ot-text" data-l="잔업">${sum('otMin') ? durText(sum('otMin')) : '—'}</td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td><td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
+${r.rows.length ? html`<table class="cards sheet"><thead><tr><th>이름</th><th>구분</th><th class="n">출근</th><th class="n">잔업</th>${a && html`<th class="n">지각</th><th class="n">결근</th>`}<th>근무 날짜</th><th></th></tr></thead><tbody>${r.rows.map((x) => html`<tr><td class="lead"><b>${x.name}</b></td><td data-l="구분">${typeTag(x.type)}</td><td class="n" data-l="출근"><span class="wkn"><b>${x.work}일</b>${x.plan.length > 0 && html`<small class="ahead">예정 ${x.plan.length}일</small>`}</span></td><td class="n ot-text" data-l="잔업">${x.ot ? `${x.ot}일 · ${durText(x.otMin)}` : '—'}</td>${a && html`<td class="n ${x.late ? 'warn-text' : ''}" data-l="지각">${x.late}</td><td class="n ${x.absent ? 'bad' : ''}" data-l="결근">${x.absent}</td>`}<td class="wide" data-l="근무 날짜">${x.plan.length ? html`<span>${workDays(x)}${workDays(x) && ', '}<span class="ahead">${planDays(x)}</span></span>` : sheetDates(x)}</td><td class="act"><button type="button" class="btn small" data-act="slip-open" data-id="${x.key}" data-key="slip-${x.key}" aria-label="${x.name} 개인 내역서">내역서</button></td></tr>`)}<tr class="total"><td class="lead"><b>합계 ${r.rows.length}명</b></td><td data-l="근무일">${r.dates.length}일</td><td class="n" data-l="출근"><span class="wkn"><b>${sum('work')}일</b>${planSum(r) > 0 && html`<small class="ahead">예정 ${planSum(r)}일</small>`}</span></td><td class="n ot-text" data-l="잔업">${sum('otMin') ? durText(sum('otMin')) : '—'}</td>${a && html`<td class="n" data-l="지각">${sum('late')}</td><td class="n" data-l="결근">${sum('absent')}</td>`}<td></td><td></td></tr></tbody></table>` : html`<p class="muted pad">이 달에 근무한 기록이 없습니다.</p>`}`);
   fill('sheet-foot', html`<button type="button" class="btn" data-act="modal-close">닫기</button><span class="grow"></span>${r.rows.length > 0 && html`<button type="button" class="btn" data-act="sheet-copy" data-key="sheet-copy">${icon('copy')}글로 복사</button><button type="button" class="btn" data-act="sheet-csv" data-key="sheet-csv">${icon('out')}엑셀(CSV)</button><button type="button" class="btn primary" data-act="sheet-print" data-key="sheet-print">${icon('print')}인쇄</button>`}`);
 }
 /** 내역서는 집계표를 거치지 않고 통계에서 바로 열 수도 있다 */
 const sheetOpen = () => modals.some((m) => m.id === 'sheet');
 const refreshSheet = () => { if (!sheet) return; if (sheetOpen()) drawSheet(); if (printJob && printJob.slip) openSlip(printJob.slip.key); };
-const sheetDates = (x) => Object.keys(x.marks).filter((k) => x.marks[k] !== 'absent').map((k) => +k.slice(8)).join(', ') || '없음';
-const sheetNow = () => monthSheet(state, sheet.ym, today);
+const workDays = (x) => Object.keys(x.marks).filter((k) => x.marks[k] !== 'absent').map((k) => +k.slice(8)).join(', '), sheetDates = (x) => workDays(x) || '없음';
+const planSum = (r) => r.rows.reduce((n, x) => n + x.plan.length, 0);
+const sheetNow = () => monthSheet(state, sheet.ym, today, sheet.plan);
 const sheetTitle = (r) => `${state.settings.centerName} ${monthLabel(sheet.ym)} 근무 집계표`;
-const sheetNote = (r) => `${r.until} 기준${r.unchecked.length ? ` · 출근 체크 안 한 ${r.unchecked.length}일은 배정된 사람 모두 출근으로 계산` : ''}`;
-on('sheet-step', (el) => { const ym = nextMonth(sheet.ym, +el.dataset.n); if (ym <= today.slice(0, 7)) { sheet.ym = ym; drawSheet(); } });
+const sheetNote = (r) => `${r.until || today} 기준${r.unchecked.length ? ` · 출근 체크 안 한 ${r.unchecked.length}일은 배정된 사람 모두 출근으로 계산` : ''}${r.planDates.length ? ' · 예정은 앞으로 배정된 날이며 출근에 넣지 않음' : ''}`;
+on('sheet-step', (el) => { const ym = nextMonth(sheet.ym, +el.dataset.n); if (ym <= sheetMax()) { sheet.ym = ym; drawSheet(); } });
 onInput('sheet-att', (el) => { sheet.att = el.checked; drawSheet(); });
 on('sheet-copy', async () => {
-  const r = sheetNow(), text = [`[${sheetTitle(r)}]`, sheetNote(r), '', ...r.rows.map((x) => `${x.name}(${typeInfo(x.type).short}) 출근 ${x.work}일${x.ot ? ` · 잔업 ${x.ot}일 ${durText(x.otMin)}` : ''}${sheet.att ? `${x.late ? ` · 지각 ${x.late}` : ''}${x.absent ? ` · 결근 ${x.absent}` : ''}` : ''}\n  ${sheetDates(x)}`)].join('\n');
+  const r = sheetNow(), text = [`[${sheetTitle(r)}]`, sheetNote(r), '', ...r.rows.map((x) => `${x.name}(${typeInfo(x.type).short}) 출근 ${x.work}일${x.ot ? ` · 잔업 ${x.ot}일 ${durText(x.otMin)}` : ''}${sheet.att ? `${x.late ? ` · 지각 ${x.late}` : ''}${x.absent ? ` · 결근 ${x.absent}` : ''}` : ''}\n  ${sheetDates(x)}${x.plan.length ? ` · 예정 ${x.plan.length}일 (${planDays(x)})` : ''}`)].join('\n');
   toast((await copyText(text)) ? '집계표를 글로 복사했습니다' : '자동 복사가 막혀 있어요. 인쇄나 엑셀을 이용하세요');
 });
 const markText = (m) => (m === 'absent' ? (sheet.att ? '결근' : '') : m === 'late' && sheet.att ? '지각' : m ? 'O' : '');
 on('sheet-csv', () => {
-  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att;
-  download(`${sheet.ym}-근무집계표.csv`, toCsv([['이름', '구분', '출근일수', '잔업일수', '잔업시간(시간)', ...(a ? ['지각', '결근'] : []), ...ds.map((k) => `${+k.slice(8)}일(${WEEK[dow(k)]})`)], ...r.rows.map((x) => [x.name, typeInfo(x.type).label, x.work, x.ot, durHours(x.otMin), ...(a ? [x.late, x.absent] : []), ...ds.map((k) => markText(x.marks[k]) + (x.ots[k] ? ` 잔업 ${durHours(x.ots[k])}` : ''))]), [], [sheetNote(r)]]), 'text/csv;charset=utf-8');
+  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, pl = r.planDates.length > 0;
+  download(`${sheet.ym}-근무집계표.csv`, toCsv([['이름', '구분', '출근일수', '잔업일수', '잔업시간(시간)', ...(a ? ['지각', '결근'] : []), ...(pl ? ['예정일수'] : []), ...ds.map((k) => `${+k.slice(8)}일(${WEEK[dow(k)]})`)], ...r.rows.map((x) => [x.name, typeInfo(x.type).label, x.work, x.ot, durHours(x.otMin), ...(a ? [x.late, x.absent] : []), ...(pl ? [x.plan.length] : []), ...ds.map((k) => (x.plan.includes(k) ? '예정' : '') + markText(x.marks[k]) + (x.ots[k] ? ` 잔업 ${durHours(x.ots[k])}` : ''))]), [], [sheetNote(r)]]), 'text/csv;charset=utf-8');
   toast('엑셀용 파일을 저장했습니다', 'ok');
 });
 on('sheet-print', () => {
-  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, short = (m) => ({ 결근: '결', 지각: '지' }[markText(m)] || (markText(m) ? '●' : ''));
-  printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근 · +숫자는 잔업 시간${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th><th class="ct">잔업<br>시간</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${short(x.marks[k])}${x.ots[k] > 0 && html`<br><b>+${durHours(x.ots[k])}</b>`}</td>`)}<td class="c"><b>${x.work}</b></td><td class="c">${x.otMin ? durHours(x.otMin) : ''}</td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
+  const r = sheetNow(), ds = monthDates(sheet.ym), a = sheet.att, pl = r.planDates.length > 0, short = (m) => ({ 결근: '결', 지각: '지' }[markText(m)] || (markText(m) ? '●' : ''));
+  printDoc(html`<div class="pr pr-sheet"><h1>${sheetTitle(r)}</h1><p>${sheetNote(r)} · ● 출근 · +숫자는 잔업 시간${a ? ' · 지 지각(출근에 포함) · 결 결근' : ''}${pl && html` · <span class="ahead">○ 예정</span>`}</p><table class="pr-list"><thead><tr><th class="nm">이름</th><th class="tp">구분</th>${ds.map((k) => html`<th>${+k.slice(8)}<br>${WEEK[dow(k)]}</th>`)}<th class="ct">출근</th><th class="ct">잔업<br>시간</th>${a && html`<th class="ct">지각</th><th class="ct">결근</th>`}${pl && html`<th class="ct">예정</th>`}</tr></thead><tbody>${r.rows.map((x) => html`<tr><td>${x.name}</td><td>${typeInfo(x.type).short}</td>${ds.map((k) => html`<td class="c">${x.plan.includes(k) && html`<span class="ahead">○</span>`}${short(x.marks[k])}${x.ots[k] > 0 && html`<br><b>+${durHours(x.ots[k])}</b>`}</td>`)}<td class="c"><b>${x.work}</b></td><td class="c">${x.otMin ? durHours(x.otMin) : ''}</td>${a && html`<td class="c">${x.late || ''}</td><td class="c">${x.absent || ''}</td>`}${pl && html`<td class="c ahead">${x.plan.length || ''}</td>`}</tr>`)}</tbody></table></div>`, true);
 });
 
 /* ---------- 개인 내역서: 한 사람의 한 달을 달력 한 장으로 (다른 직원 정보·전화번호·경고·금액은 넣지 않는다) ---------- */
+const sheetDay = (k) => `${+k.slice(5, 7)}월 ${+k.slice(8)}일`;
 function slipDoc(r, x) {
   const a = sheet.att, first = sheet.ym + '-01', cells = [...Array(dow(first)).fill(null), ...monthDates(sheet.ym)]; while (cells.length % 7) cells.push(null);
   const weeks = []; for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7));
   const un = r.unchecked.filter((k) => x.marks[k]).length;
   const cell = (k) => {
     if (!k) return html`<td></td>`; const m = markText(x.marks[k]), e = m && m !== '결근' && slipEntry(k, x.key);
-    return html`<td>${holiday(k) ? html`<span class="hol">${+k.slice(8)} ${holiday(k)}</span>` : +k.slice(8)}${m && html`<br><b class="${m === '결근' ? 'bad' : m === '지각' ? 'warn' : ''}">${m === 'O' ? '출근' : m}</b>`}${e && (e.in || e.out) && html`<br>${e.in || ''}~${e.out || ''}`}${x.ots[k] > 0 && html`<br><b>잔업 ${durText(x.ots[k])}</b>`}</td>`;
+    return html`<td>${holiday(k) ? html`<span class="hol">${+k.slice(8)} ${holiday(k)}</span>` : +k.slice(8)}${m && html`<br><b class="${m === '결근' ? 'bad' : m === '지각' ? 'warn' : ''}">${m === 'O' ? '출근' : m}</b>`}${e && (e.in || e.out) && html`<br>${e.in || ''}~${e.out || ''}`}${x.ots[k] > 0 && html`<br><b>잔업 ${durText(x.ots[k])}</b>`}${x.plan.includes(k) && html`<br><b class="ahead">예정</b>`}</td>`;
   };
-  return html`<div class="pr pr-slip"><h1>${x.name} 님 ${monthLabel(sheet.ym)} 근무 내역</h1><p>${state.settings.centerName} · ${typeInfo(x.type).label} · ${+r.until.slice(5, 7)}월 ${+r.until.slice(8)}일까지 기준</p><table class="pr-sum"><tbody><tr><th>출근</th><th>잔업한 날</th><th>잔업 시간</th>${a && html`<th>지각</th><th>결근</th>`}</tr><tr><td><b>${x.work}일</b></td><td>${x.ot}일</td><td>${x.otMin ? durText(x.otMin) : '없음'}</td>${a && html`<td>${x.late}회</td><td>${x.absent}회</td>`}</tr></tbody></table><h2>날짜별 내역</h2><table class="pr-cal"><tbody><tr>${[...WEEK].map((w) => html`<th>${w}</th>`)}</tr>${weeks.map((w) => html`<tr>${w.map(cell)}</tr>`)}</tbody></table><p>${a ? '지각한 날은 출근 일수에 포함됩니다. ' : ''}${un ? `출근 체크를 하지 않은 ${un}일은 출근으로 계산했습니다.` : ''}</p></div>`;
+  return html`<div class="pr pr-slip"><h1>${x.name} 님 ${monthLabel(sheet.ym)} 근무 내역</h1><p>${state.settings.centerName} · ${typeInfo(x.type).label} · ${sheetDay(r.until || today)}까지 기준</p><table class="pr-sum"><tbody><tr><th>출근</th><th>잔업한 날</th><th>잔업 시간</th>${a && html`<th>지각</th><th>결근</th>`}${x.plan.length > 0 && html`<th>예정</th>`}</tr><tr><td><b>${x.work}일</b></td><td>${x.ot}일</td><td>${x.otMin ? durText(x.otMin) : '없음'}</td>${a && html`<td>${x.late}회</td><td>${x.absent}회</td>`}${x.plan.length > 0 && html`<td class="ahead">${x.plan.length}일</td>`}</tr></tbody></table><h2>날짜별 내역</h2><table class="pr-cal"><tbody><tr>${[...WEEK].map((w) => html`<th>${w}</th>`)}</tr>${weeks.map((w) => html`<tr>${w.map(cell)}</tr>`)}</tbody></table><p>${a ? '지각한 날은 출근 일수에 포함됩니다. ' : ''}${un ? `출근 체크를 하지 않은 ${un}일은 출근으로 계산했습니다. ` : ''}${x.plan.length ? '예정은 앞으로 배정된 날이며 출근 일수에 넣지 않았습니다.' : ''}</p></div>`;
 }
 const slipEntry = (k, key) => state.days[k].roster.find((y) => (y.id || 'name:' + y.name) === key);
 /** 내역서 미리보기. step을 주면 집계표 순서대로 앞뒤 사람으로 넘긴다 */
@@ -3341,8 +3358,9 @@ function openSlip(key, step = 0) {
   const r = sheetNow(), i = r.rows.findIndex((x) => x.key === key) + step, x = r.rows[i]; if (!x) return;
   openPreview(slipDoc(r, x), false, { key: x.key, at: i, n: r.rows.length, name: x.name, noTime: Object.keys(x.marks).filter((k) => { const e = slipEntry(k, x.key); return x.marks[k] !== 'absent' && !(e.in && e.out); }).sort() });
 }
-on('slip-open', (el) => { if (!sheetOpen()) sheet = { ym: ui.month, att: true }; openSlip(el.dataset.id); });
+on('slip-open', (el) => { if (!sheetOpen()) sheet = newSheet(); openSlip(el.dataset.id); });
 on('slip-step', (el) => openSlip(printJob.slip.key, +el.dataset.n));
+onInput('slip-plan', (el) => { const k = printJob.slip.key, i = printJob.slip.at; setSheetPlan(el.checked); if (sheetOpen()) drawSheet(); const rs = sheetNow().rows; if (rs.length) openSlip(rs.some((x) => x.key === k) ? k : rs[Math.min(i, rs.length - 1)].key); else closeModal('print', true); });
 onInput('slip-att', (el) => { sheet.att = el.checked; if (sheetOpen()) drawSheet(); openSlip(printJob.slip.key); });
 
 /* ============================================================
@@ -4093,7 +4111,7 @@ on('wx-save', () => {
 /* ============================================================
  * 아이폰·PC 알림 (웹 푸시). 연동 중일 때만 쓴다.
  * - 앱은 날짜별 인원수·계약 만료 인원수만 담은 요약을 연동 서버의 별도 칸(alerts/긴 열쇠)에 올린다. 이름과 기록은 넣지 않는다.
- * - 깃허브가 10분마다 그 요약을 읽고, 정한 시각이 지났고 알릴 것이 있을 때만 보낸다(alerts/send.mjs).
+ * - Cloudflare Workers가 1분마다 그 요약을 읽고, 정한 시각에 알릴 것이 있을 때만 보낸다(alerts/worker.js).
  * ============================================================ */
 const ALERT_DEV = BASE_KEY + ':alert-dev', ALERT_SENT = BASE_KEY + ':alert-sent';
 const ALERT_ITEMS = [['chk', '출근 체크', '그 시각까지 안 끝났을 때'], ['short', '내일 인원 부족', '내일 필요 인원보다 적을 때'], ['wx', '내일 날씨', '비·눈, 강추위, 폭염일 때'], ['ct', '근로계약 만료', '']];
@@ -4152,8 +4170,8 @@ on('al-off', async () => { await alertDrop(); const id = alertDev(); if (commit(
 on('al-del', (el) => { if (commit('기기 알림 빼기', (st) => { delete st.settings.alert.subs[el.dataset.id]; }, { undo: false })) drawAlerts(); });
 on('al-item', (el) => { const k = el.dataset.k; commit('알림 설정', (st) => { st.settings.alert[k].on = !st.settings.alert[k].on; }, { undo: false }); drawAlerts(); });
 onInput('al-time', (el) => { const k = el.dataset.k, v = el.value; if (!isTime(v) || v === state.settings.alert[k].time) return; commit('알림 시각', (st) => { st.settings.alert[k].time = v; }, { undo: false }); $('al-when').textContent = `${timeText(v)}으로 저장했습니다.`; });
-on('al-test', () => { if (commit('시험 알림', (st) => { st.settings.alert.test = Date.now(); }, { undo: false })) toast('10~30분 안에 시험 알림이 옵니다', 'ok'); });
-on('al-copy', async () => { toast((await copyText(state.settings.alert.box)) ? '열쇠를 복사했습니다. 깃허브에만 붙여 넣으세요' : '자동 복사가 막혀 있어요', 'ok'); });
+on('al-test', () => { if (commit('시험 알림', (st) => { st.settings.alert.test = Date.now(); }, { undo: false })) toast('2~3분 안에 시험 알림이 옵니다', 'ok'); });
+on('al-copy', async () => { toast((await copyText(state.settings.alert.box)) ? '열쇠를 복사했습니다. Cloudflare에만 붙여 넣으세요' : '자동 복사가 막혀 있어요', 'ok'); });
 on('al-ct', async () => { await closeModal('alerts', true); openContracts(); });
 on('al-wx', async () => { await closeModal('alerts', true); go('dashboard'); document.querySelector('[data-key=wx-open]').click(); });
 
@@ -4169,9 +4187,9 @@ function drawAlerts() {
   const sub = (k, l) => (k === 'ct' ? html`${c.days.length ? `${c.days.map(alertDayLabel).join(', ')} ${timeText(c.time)}` : '알릴 날을 안 골랐습니다'} <button type="button" class="link" data-act="al-ct" data-key="al-ct">바꾸기</button>` : k === 'wx' && !wxOn() ? html`날씨 지역을 먼저 골라야 합니다 <button type="button" class="link" data-act="al-wx" data-key="al-wx">지역 고르기</button>` : l);
   fill('alerts-body', html`<section class="al-dev"><div><b>${mine ? '이 기기에서 받는 중' : '이 기기는 꺼져 있음'}</b><small class="subl">앱을 닫아 두어도 잠금 화면에 뜹니다.</small></div>${!canPush() ? html`<p class="field-msg">${ios ? '홈 화면에 추가한 출결관리 아이콘으로 열어야 켤 수 있습니다.' : '이 브라우저는 알림을 쓸 수 없습니다.'}</p>` : mine ? html`<button type="button" class="btn" data-act="al-off" data-key="al-off">끄기</button>` : html`<button type="button" class="btn primary" data-act="al-on" data-key="al-on">알림 켜기</button>`}</section><p class="field-msg" id="al-msg" role="alert"></p>
 <div class="al-list">${ALERT_ITEMS.map(([k, n, l]) => html`<div class="al-row"><div><b>${n}</b><small class="subl">${sub(k, l)}</small></div>${k !== 'ct' && html`<input type="time" value="${a[k].time}" data-change="al-time" data-k="${k}" data-key="al-t-${k}" aria-label="${n} 알림 시각" ${a[k].on ? '' : new Safe('disabled')}>`}<button type="button" class="btn small al-sw ${a[k].on ? 'on' : ''}" data-act="al-item" data-k="${k}" data-key="al-i-${k}" aria-pressed="${String(a[k].on)}" aria-label="${n} 알림">${a[k].on ? '켜짐' : '꺼짐'}</button></div>`)}</div>
-<p class="muted" id="al-when" aria-live="polite">정한 시각보다 몇 분에서 몇십 분 늦을 수 있습니다. 직원 이름은 알림에 나오지 않습니다.</p>
+<p class="muted" id="al-when" aria-live="polite">정한 시각에 옵니다. 직원 이름은 알림에 나오지 않습니다.</p>
 ${others.length > 0 && html`<div class="al-others"><b>알림 받는 다른 기기</b>${others.map(([k, s]) => html`<p><span>${s.name}</span><button type="button" class="link" data-act="al-del" data-id="${k}" data-key="al-d-${k}">빼기</button></p>`)}</div>`}
-${any && html`<section class="al-link"><b>깃허브 연결 (처음 한 번)</b>${alertUi.err === 'rules' ? html`<p class="field-msg">Firebase 규칙을 아직 바꾸지 않아 알림 자료를 올리지 못했습니다. 규칙을 바꾼 뒤 이 창을 다시 여세요.</p>` : alertUi.err ? html`<p class="field-msg">인터넷이 끊겨 알림 자료를 올리지 못했습니다. 연결되면 다시 올립니다.</p>` : ''}<p class="muted">열쇠를 복사해 저장소 비밀값 <b>ALERT_KEY</b>에 넣습니다. 이 열쇠로는 인원수만 볼 수 있지만, 다른 사람에게 보내지 마세요.</p><div class="row"><button type="button" class="btn" data-act="al-copy" data-key="al-copy">열쇠 복사</button><button type="button" class="btn" data-act="al-test" data-key="al-test">시험 알림 받기</button></div></section>`}`);
+${any && html`<section class="al-link"><b>Cloudflare 연결 (처음 한 번)</b>${alertUi.err === 'rules' ? html`<p class="field-msg">Firebase 규칙을 아직 바꾸지 않아 알림 자료를 올리지 못했습니다. 규칙을 바꾼 뒤 이 창을 다시 여세요.</p>` : alertUi.err ? html`<p class="field-msg">인터넷이 끊겨 알림 자료를 올리지 못했습니다. 연결되면 다시 올립니다.</p>` : ''}<p class="muted"><a href="alerts.html" target="_blank" rel="noopener">연결 방법 보기</a>를 따라 열쇠를 <b>ALERT_KEY</b>에 넣습니다. 이 열쇠로는 인원수만 볼 수 있지만, 다른 사람에게 보내지 마세요.</p><div class="row"><button type="button" class="btn" data-act="al-copy" data-key="al-copy">열쇠 복사</button><button type="button" class="btn" data-act="al-test" data-key="al-test">시험 알림 받기</button></div></section>`}`);
 }
 /** 앱을 열 때마다 이 기기의 주소가 바뀌었는지 보고, 바뀌었으면 고쳐 저장한다 */
 async function alertCheck() {
