@@ -1,14 +1,11 @@
 name: 앱 알림 보내기
 
-# 10분마다 확인해서 정해 둔 시각이 지났고 알릴 것이 있을 때만 보낸다. 깃허브가 바쁘면 조금 늦을 수 있다.
+# 알림은 Cloudflare(alerts/worker.js)가 보낸다. 이 파일은 점검할 때 손으로만 실행한다.
 on:
-  schedule:
-    - cron: '3-59/10 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
-  actions: write    # 저장소에 변화가 없어도 예약 실행이 꺼지지 않게 한다
 
 concurrency:
   group: alerts
@@ -34,7 +31,3 @@ jobs:
         with:
           path: sent.json
           key: alerts-${{ github.run_id }}
-      - name: 예약 실행 유지
-        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/alerts.yml/enable" || true
-        env:
-          GH_TOKEN: ${{ github.token }}
